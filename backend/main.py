@@ -1,9 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import Settings, settings
 from core.errors import register_exception_handlers
+from database import init_db
+from routes.auth import router as auth_router
 from routes.health import router as health_router
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Ensure all ORM tables and partial unique indexes exist before serving traffic."""
+    # Why: Keeps fresh Neon PostgreSQL instances self-initializing on server boot while
+    # avoiding database calls during pure module imports in unit tests.
+    init_db()
+    yield
 
 
 def create_app(app_settings: Settings = settings) -> FastAPI:
@@ -12,6 +25,7 @@ def create_app(app_settings: Settings = settings) -> FastAPI:
         title="SyncSpace API",
         version="0.1.0",
         description="Real-Time Faculty Availability & Smart Office-Hour Queue API",
+        lifespan=lifespan,
     )
 
     # Why: Enforce configured CORS origins and disable credentials automatically when
@@ -27,6 +41,7 @@ def create_app(app_settings: Settings = settings) -> FastAPI:
     # Why: Guarantee every error (4xx/5xx/validation) uses the API_SPEC.md JSON envelope.
     register_exception_handlers(application)
     application.include_router(health_router)
+    application.include_router(auth_router)
     return application
 
 
