@@ -1,5 +1,8 @@
+import { useEffect } from 'react'
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { useToast } from '../../context/ToastContext.jsx'
+
+const TOAST_AUTO_DISMISS_MS = 5000
 
 const VARIANT_STYLES = {
   info: {
@@ -28,10 +31,17 @@ const VARIANT_STYLES = {
   },
 }
 
-function ToastItem({ toast, onDismiss }) {
+export function ToastBanner({ toast, onDismiss }) {
   const style = VARIANT_STYLES[toast.variant] || VARIANT_STYLES.info
   const Icon = style.icon
   const badgeText = [toast.status, toast.code].filter(Boolean).join(' ')
+
+  useEffect(() => {
+    // Why: Keep the auto-dismiss timer scoped to each rendered banner so StrictMode replays
+    // in parent providers never cancel an active toast's timeout and leave alerts stuck forever.
+    const timerId = window.setTimeout(() => onDismiss(toast.id), TOAST_AUTO_DISMISS_MS)
+    return () => window.clearTimeout(timerId)
+  }, [toast.id, onDismiss])
 
   return (
     <div
@@ -69,9 +79,9 @@ export function ToastViewport() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-[80px] left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4">
+    <div className="pointer-events-none fixed bottom-[96px] left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4">
       {toasts.map((toast) => (
-        <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
+        <ToastBanner key={toast.id} toast={toast} onDismiss={dismissToast} />
       ))}
     </div>
   )

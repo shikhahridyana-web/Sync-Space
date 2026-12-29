@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx'
  * Minimal global cold-start banner shown when live API calls exceed 3000ms.
  * Styled strictly with docs/DESIGN.md Light & Dark closing-soon tokens and scanShimmer bar.
  */
-export function ColdStartBanner() {
+export function ColdStartBanner({ stickyTopClass = 'top-[84px]' }) {
   const { wakingServer } = useToast()
 
   if (!wakingServer) {
@@ -13,7 +13,7 @@ export function ColdStartBanner() {
   }
 
   return (
-    <div className="sticky top-[84px] z-30 w-full px-4 pt-2 pb-1">
+    <div className={`sticky ${stickyTopClass} z-30 w-full px-4 pt-2 pb-1`}>
       <div
         role="status"
         aria-live="polite"

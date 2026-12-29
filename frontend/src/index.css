@@ -373,6 +373,84 @@
   }
 }
 
+@keyframes crestSwell {
+  0% {
+    transform: scaleY(0.84) scaleX(0.96);
+  }
+  60% {
+    transform: scaleY(1.06) scaleX(1.02);
+  }
+  100% {
+    transform: scaleY(1) scaleX(1);
+  }
+}
+
+@keyframes bellSwing {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(10deg);
+  }
+  55% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes radarPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+.wave-crest-track {
+  transition: transform 420ms var(--ease-spring-tactile);
+  will-change: transform;
+}
+
+.wave-crest-svg.is-swelling {
+  transform-origin: bottom center;
+  animation: crestSwell 420ms var(--ease-spring-tactile);
+}
+
+.bell-btn:hover svg {
+  transform-origin: top center;
+  animation: bellSwing 520ms ease-in-out;
+}
+
+.cta-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.2) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 520ms var(--ease-swift);
+  pointer-events: none;
+}
+
+.cta-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+.animate-radar-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarPulse 2.2s ease-in-out infinite;
+}
+
 .animate-spark-breathe {
   transform-box: fill-box;
   transform-origin: center;

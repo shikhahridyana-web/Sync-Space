@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { subscribeApiEvents } from '../services/api.js'
 
-const TOAST_AUTO_DISMISS_MS = 5000
 const ToastContext = createContext(null)
 
 function mapHttpStatusToVariant(status) {
@@ -15,27 +14,24 @@ function mapHttpStatusToVariant(status) {
   return 'info'
 }
 
+function normalizeToastVariant(variant) {
+  // Why: Accept both 'error' and 'destructive' callers while keeping DESIGN.md severity tokens canonical.
+  return variant === 'error' ? 'destructive' : variant
+}
+
 function buildToastEntry(message, variant, meta = {}) {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     message,
-    variant,
+    variant: normalizeToastVariant(variant),
     status: meta.status || null,
     code: meta.code || null,
   }
 }
 
-function clearTimerMap(timerMap) {
-  // Why: Clear every pending auto-dismiss timeout on manual clear or unmount to avoid leaked timers.
-  timerMap.forEach((timerId) => {
-    window.clearTimeout(timerId)
-  })
-  timerMap.clear()
-}
-
-function useApiToastSubscription(showToast, setWakingServer, timersRef) {
+function useApiToastSubscription(showToast, setWakingServer) {
   useEffect(() => {
-    const unsubscribe = subscribeApiEvents((event) => {
+    return subscribeApiEvents((event) => {
       if (event.type === 'waking_server') {
         setWakingServer(Boolean(event.waking))
         return
@@ -45,45 +41,29 @@ function useApiToastSubscription(showToast, setWakingServer, timersRef) {
         showToast(event.message, variant, { status: event.status, code: event.code })
       }
     })
-    const timers = timersRef.current
-    return () => {
-      unsubscribe()
-      clearTimerMap(timers)
-    }
-  }, [showToast, setWakingServer, timersRef])
+  }, [showToast, setWakingServer])
 }
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const [wakingServer, setWakingServer] = useState(false)
-  const timersRef = useRef(new Map())
 
   const dismissToast = useCallback((id) => {
-    const timerId = timersRef.current.get(id)
-    if (timerId) {
-      window.clearTimeout(timerId)
-      timersRef.current.delete(id)
-    }
     setToasts((prev) => prev.filter((toast) => toast.id !== id))
   }, [])
 
-  const showToast = useCallback(
-    (message, variant = 'info', meta = {}) => {
-      const entry = buildToastEntry(message, variant, meta)
-      setToasts((prev) => [...prev.slice(-2), entry])
-      const timerId = window.setTimeout(() => dismissToast(entry.id), TOAST_AUTO_DISMISS_MS)
-      timersRef.current.set(entry.id, timerId)
-      return entry.id
-    },
-    [dismissToast],
-  )
+  const showToast = useCallback((message, variant = 'info', meta = {}) => {
+    const entry = buildToastEntry(message, variant, meta)
+    // Auto-dismiss timers live inside ToastBanner so React StrictMode effect replays never orphan them.
+    setToasts((prev) => [...prev.slice(-2), entry])
+    return entry.id
+  }, [])
 
   const clearToasts = useCallback(() => {
-    clearTimerMap(timersRef.current)
     setToasts([])
   }, [])
 
-  useApiToastSubscription(showToast, setWakingServer, timersRef)
+  useApiToastSubscription(showToast, setWakingServer)
 
   const value = { toasts, wakingServer, showToast, dismissToast, clearToasts, setWakingServer }
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>

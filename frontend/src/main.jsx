@@ -15,11 +15,12 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
-        <AuthProvider>
-          <ToastProvider>
+        {/* ToastProvider wraps AuthProvider so session hydration and expiry can emit toasts. */}
+        <ToastProvider>
+          <AuthProvider>
             <App />
-          </ToastProvider>
-        </AuthProvider>
+          </AuthProvider>
+        </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,
