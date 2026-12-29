@@ -45,7 +45,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // Exclude API and health routes so backend requests never receive cached HTML instead of JSON errors.
         navigateFallbackDenylist: [/^\/api\//, /^\/health$/],
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
         runtimeCaching: [
           {
             // Cache Google Fonts CSS so DM Sans and IBM Plex Mono remain styled when campus Wi-Fi fluctuates.

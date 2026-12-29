@@ -7,6 +7,7 @@ const DARK_THEME_COLOR = '#0C1719'
 const ThemeContext = createContext(null)
 
 function readInitialTheme() {
+  // Default safely to Light mode when storage access is blocked (e.g., strict private browsing).
   try {
     return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   } catch {

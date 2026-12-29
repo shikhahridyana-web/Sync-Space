@@ -127,13 +127,29 @@ function HeroHeader() {
   )
 }
 
-function ThemeToggleCard() {
-  const { isDark, setTheme } = useTheme()
-
+function ThemeToggleButton({ label, active, icon: Icon, onClick }) {
   const activeClass =
     'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary border-[1.5px] border-transparent'
   const inactiveClass =
     'bg-light-accent-warm-subtle text-light-accent-warm-fg border-[1.5px] border-light-accent-warm dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg dark:border-dark-accent-warm font-semibold'
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2.5 font-label text-label-lg transition-transform duration-150 active:scale-[0.97] ${
+        active ? activeClass : inactiveClass
+      }`}
+    >
+      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+      {label}
+    </button>
+  )
+}
+
+function ThemeToggleCard() {
+  const { isDark, setTheme } = useTheme()
 
   return (
     <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
@@ -152,28 +168,8 @@ function ThemeToggleCard() {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Theme mode">
-        <button
-          type="button"
-          onClick={() => setTheme('light')}
-          aria-pressed={!isDark}
-          className={`flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2.5 font-label text-label-lg transition-transform duration-150 active:scale-[0.97] ${
-            !isDark ? activeClass : inactiveClass
-          }`}
-        >
-          <Sun className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-          Light
-        </button>
-        <button
-          type="button"
-          onClick={() => setTheme('dark')}
-          aria-pressed={isDark}
-          className={`flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2.5 font-label text-label-lg transition-transform duration-150 active:scale-[0.97] ${
-            isDark ? activeClass : inactiveClass
-          }`}
-        >
-          <Moon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-          Dark
-        </button>
+        <ThemeToggleButton label="Light" active={!isDark} icon={Sun} onClick={() => setTheme('light')} />
+        <ThemeToggleButton label="Dark" active={isDark} icon={Moon} onClick={() => setTheme('dark')} />
       </div>
     </section>
   )
@@ -235,6 +231,25 @@ function StatusPillsCard() {
   )
 }
 
+function SpecimenTimerRow() {
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
+      <div className="flex min-w-0 items-center gap-2 text-light-primary dark:text-dark-primary">
+        <Clock className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+        <span className="font-mono text-mono-timer tabular-nums whitespace-nowrap">01:42</span>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="whitespace-nowrap rounded-full bg-light-accent-warm-fg px-2.5 py-0.5 font-mono text-mono-code text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
+          #2 of 5
+        </span>
+        <span className="whitespace-nowrap font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
+          AB1-312
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function TypographySpecimenCard() {
   return (
     <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
@@ -251,21 +266,7 @@ function TypographySpecimenCard() {
           SIGNATURE
         </span>
       </div>
-
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
-        <div className="flex min-w-0 items-center gap-2 text-light-primary dark:text-dark-primary">
-          <Clock className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-          <span className="font-mono text-mono-timer tabular-nums whitespace-nowrap">01:42</span>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="whitespace-nowrap rounded-full bg-light-accent-warm-fg px-2.5 py-0.5 font-mono text-mono-code text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
-            #2 of 5
-          </span>
-          <span className="whitespace-nowrap font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
-            AB1-312
-          </span>
-        </div>
-      </div>
+      <SpecimenTimerRow />
     </section>
   )
 }
