@@ -1,6 +1,18 @@
+import { useState } from 'react'
 import { CheckCircle2, Clock, Moon, ShieldCheck, Sun } from 'lucide-react'
+import { ColdStartBanner } from './components/common/ColdStartBanner.jsx'
+import { ToastViewport } from './components/common/ToastViewport.jsx'
 import { useTheme } from './context/ThemeContext.jsx'
-import { USE_MOCK } from './services/api.js'
+import { useToast } from './context/ToastContext.jsx'
+import { useSubmitLock } from './hooks/useSubmitLock.js'
+import {
+  USE_MOCK,
+  acceptCall,
+  demoLogin,
+  getPublicCabin,
+  joinQueue,
+  setStoredToken,
+} from './services/api.js'
 
 // All 7 canonical docs/API_SPEC.md live_status enum values; only FREE and CLOSING_SOON animate.
 const STATUS_PILLS = [
@@ -73,13 +85,7 @@ const COLOR_SWATCHES = [
 function SyncSpaceDoorMark() {
   return (
     <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-logo-tile bg-logo-tile-ivory">
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect
           x="5"
           y="4"
@@ -116,12 +122,12 @@ function HeroHeader() {
             <span className="text-brand-highlight-sand">Space</span>
           </h1>
           <p className="font-body text-body-sm mt-0.5 truncate text-white/80">
-            Step A3 Design Token Shell
+            Step A4 API Client Shell
           </p>
         </div>
       </div>
       <span className="relative shrink-0 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1 font-mono text-mono-code text-white">
-        PWA Ready
+        {USE_MOCK ? 'Mock ON' : 'Live API'}
       </span>
     </header>
   )
@@ -184,13 +190,13 @@ function TokenSwatchesCard() {
       <p className="font-body text-body-sm mt-0.5 text-light-text-secondary dark:text-dark-text-secondary">
         Canonical Aegean Tide values from docs/DESIGN.md
       </p>
-      <div className="mt-3 grid grid-cols-5 gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-2.5">
         {COLOR_SWATCHES.map((swatch) => (
           <div key={swatch.token} className="min-w-0 text-center">
             <div
-              className={`h-11 w-full rounded-sm border border-light-border-strong dark:border-dark-border-strong ${swatch.swatchClass}`}
+              className={`h-10 w-full rounded-sm border border-light-border-strong dark:border-dark-border-strong ${swatch.swatchClass}`}
             />
-            <p className="font-label text-label-sm mt-1.5 truncate text-light-text-primary dark:text-dark-text-primary">
+            <p className="font-label text-label-sm mt-1.5 text-light-text-primary dark:text-dark-text-primary">
               {swatch.name}
             </p>
           </div>
@@ -231,25 +237,6 @@ function StatusPillsCard() {
   )
 }
 
-function SpecimenTimerRow() {
-  return (
-    <div className="mt-3 flex items-center justify-between gap-3 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
-      <div className="flex min-w-0 items-center gap-2 text-light-primary dark:text-dark-primary">
-        <Clock className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-        <span className="font-mono text-mono-timer tabular-nums whitespace-nowrap">01:42</span>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="whitespace-nowrap rounded-full bg-light-accent-warm-fg px-2.5 py-0.5 font-mono text-mono-code text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
-          #2 of 5
-        </span>
-        <span className="whitespace-nowrap font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
-          AB1-312
-        </span>
-      </div>
-    </div>
-  )
-}
-
 function TypographySpecimenCard() {
   return (
     <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
@@ -258,39 +245,130 @@ function TypographySpecimenCard() {
           <p className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
             DM Sans &amp; IBM Plex Mono
           </p>
-          <p className="font-body text-body-sm mt-0.5 truncate text-light-text-secondary dark:text-dark-text-secondary">
-            Tabular countdown &amp; cabin metadata preview
+          <p className="font-body text-body-sm mt-0.5 text-light-text-secondary dark:text-dark-text-secondary">
+            Tabular countdown &amp; cabin IDs
           </p>
         </div>
         <span className="shrink-0 whitespace-nowrap rounded-sm border border-light-purpose-signature-border bg-light-purpose-signature-bg px-2 py-1 font-label text-label-sm text-light-purpose-signature-fg dark:border-dark-purpose-signature-border dark:bg-dark-purpose-signature-bg dark:text-dark-purpose-signature-fg">
           SIGNATURE
         </span>
       </div>
-      <SpecimenTimerRow />
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
+        <div className="flex min-w-0 items-center gap-2 text-light-primary dark:text-dark-primary">
+          <Clock className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+          <span className="font-mono text-mono-timer tabular-nums whitespace-nowrap">01:42</span>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className="whitespace-nowrap rounded-full bg-light-accent-warm-fg px-2.5 py-0.5 font-mono text-mono-code text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
+            #2 of 5
+          </span>
+          <span className="whitespace-nowrap font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
+            AB1-312
+          </span>
+        </div>
+      </div>
     </section>
   )
 }
 
-function ScaffoldStatusCard() {
+const SMOKE_BTN_CLASS =
+  'flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-md border border-light-border-strong bg-light-surface px-3 py-2 font-label text-label-sm text-light-primary transition-transform duration-150 active:scale-[0.97] disabled:cursor-wait disabled:opacity-70 dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-primary'
+
+function SmokeActionGrid({ isSubmitting, onQr, onConflict, onExpired, onCooldown }) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" disabled={isSubmitting} onClick={onQr} className={SMOKE_BTN_CLASS}>
+        Public QR (No Auth)
+      </button>
+      <button type="button" disabled={isSubmitting} onClick={onConflict} className={SMOKE_BTN_CLASS}>
+        Test 409 Toast
+      </button>
+      <button type="button" disabled={isSubmitting} onClick={onExpired} className={SMOKE_BTN_CLASS}>
+        Test 410 Toast
+      </button>
+      <button type="button" onClick={onCooldown} className={SMOKE_BTN_CLASS}>
+        Test 429 Toast
+      </button>
+    </div>
+  )
+}
+
+async function runExpectedSmokeError(runWithLock, lockKey, requestFn, setLastSummary) {
+  return runWithLock(lockKey, async () => {
+    try {
+      const auth = await demoLogin('STUDENT')
+      setStoredToken(auth.access_token)
+      await requestFn()
+    } catch (err) {
+      setLastSummary(`${err.status} ${err.code}`)
+    }
+  })
+}
+
+function useApiSmokeHandlers(showToast, setLastSummary) {
+  const { isSubmitting, runWithLock } = useSubmitLock()
+
+  const handlePublicQrCheck = () =>
+    runWithLock('smoke-qr', async () => {
+      try {
+        const cabin = await getPublicCabin(10)
+        setLastSummary(`QR OK · ${cabin.cabin_number} · ${cabin.live_status}`)
+        showToast(`Public QR loaded for ${cabin.full_name} (${cabin.live_status}).`, 'success')
+      } catch (err) {
+        setLastSummary(`${err.status || 0} ${err.code || 'QR_ERROR'}`)
+      }
+    })
+
+  const handleCooldownPreview = () => {
+    showToast('Missed-turn cooldown is active. Wait before rejoining.', 'warning', {
+      status: 429,
+      code: 'COOLDOWN_ACTIVE',
+    })
+    setLastSummary('429 COOLDOWN_ACTIVE')
+  }
+
+  return {
+    isSubmitting,
+    handlePublicQrCheck,
+    handleConflictCheck: () =>
+      runExpectedSmokeError(runWithLock, 'smoke-409', () => joinQueue({ prof_id: 12, purpose: 'DOUBT' }), setLastSummary),
+    handleExpiredCheck: () =>
+      runExpectedSmokeError(runWithLock, 'smoke-410', () => acceptCall(55), setLastSummary),
+    handleCooldownPreview,
+  }
+}
+
+function ApiSmokeCheckCard() {
+  const { wakingServer, setWakingServer, showToast } = useToast()
+  const [lastSummary, setLastSummary] = useState('Ready · 52 endpoints wired')
+  const smoke = useApiSmokeHandlers(showToast, setLastSummary)
+
   return (
     <section className="rounded-lg border border-l-4 border-light-border-subtle border-l-light-primary bg-light-primary-subtle p-3.5 pl-4 dark:border-dark-border-subtle dark:border-l-dark-primary dark:bg-dark-primary-subtle">
       <div className="flex items-start gap-2.5">
-        <CheckCircle2
-          className="mt-0.5 h-5 w-5 shrink-0 text-light-primary dark:text-dark-primary"
-          strokeWidth={1.75}
-        />
-        <div className="min-w-0">
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
+        <div className="min-w-0 flex-1">
           <p className="font-title text-title-sm text-light-text-primary dark:text-dark-text-primary">
-            Step A3 Scaffold Verified
+            Step A4 API Client Smoke Check
           </p>
-          <p className="font-body text-body-sm mt-1 text-light-text-secondary dark:text-dark-text-secondary">
-            API stub active (<code className="font-mono text-mono-code">USE_MOCK={String(USE_MOCK)}</code>).
-            Full <code className="font-mono text-mono-code">API_SPEC.md</code> wiring starts in Step A4.
+          <p className="font-mono text-mono-code mt-1 truncate text-light-text-secondary dark:text-dark-text-secondary">
+            {lastSummary}
           </p>
-          <div className="mt-2 inline-flex items-center gap-1.5 font-mono text-mono-code text-light-primary dark:text-dark-primary">
+          <SmokeActionGrid
+            isSubmitting={smoke.isSubmitting}
+            onQr={smoke.handlePublicQrCheck}
+            onConflict={smoke.handleConflictCheck}
+            onExpired={smoke.handleExpiredCheck}
+            onCooldown={smoke.handleCooldownPreview}
+          />
+          <button
+            type="button"
+            onClick={() => setWakingServer((prev) => !prev)}
+            className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-light-primary px-3 py-2 font-label text-label-sm text-light-on-primary transition-transform duration-150 active:scale-[0.97] dark:bg-dark-primary dark:text-dark-on-primary"
+          >
             <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            375px Mobile Shell Locked
-          </div>
+            {wakingServer ? 'Hide Cold-Start Banner' : 'Preview Cold-Start Banner'}
+          </button>
         </div>
       </div>
     </section>
@@ -299,15 +377,17 @@ function ScaffoldStatusCard() {
 
 export default function App() {
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md overflow-x-hidden bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">
+    <div className="mx-auto min-h-screen w-full max-w-md overflow-x-clip bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">
       <HeroHeader />
-      <main className="flex flex-col gap-3 px-4 py-4 pb-8">
+      <ColdStartBanner />
+      <main className="flex flex-col gap-3 px-4 py-4 pb-28">
         <ThemeToggleCard />
         <TokenSwatchesCard />
         <StatusPillsCard />
         <TypographySpecimenCard />
-        <ScaffoldStatusCard />
+        <ApiSmokeCheckCard />
       </main>
+      <ToastViewport />
     </div>
   )
 }

@@ -280,7 +280,8 @@
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    overflow-x: hidden;
+    /* Why: Use clip instead of hidden so sticky hero headers and cold-start banners stay pinned on scroll. */
+    overflow-x: clip;
   }
 }
 
