@@ -4,7 +4,7 @@ import { updateAdminSettings } from '../../services/api.js'
 import { toHm, toHms } from '../../utils/adminFormatters.js'
 
 const INPUT_CLASS =
-  'min-h-[40px] w-full rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 font-mono text-mono-code text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle'
+  'min-h-[44px] min-w-0 w-full rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 font-mono text-mono-code text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle'
 
 function AuditAlertsToggleRow({ enabled, onToggle }) {
   return (
@@ -37,6 +37,68 @@ function AuditAlertsToggleRow({ enabled, onToggle }) {
   )
 }
 
+function TimeWindowFields({ draft, onUpdate }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5 py-3">
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Campus Start
+        </span>
+        <input
+          type="time"
+          value={draft.campus_hours_start}
+          onChange={(e) => onUpdate('campus_hours_start', e.target.value)}
+          className={INPUT_CLASS}
+        />
+      </label>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Campus End
+        </span>
+        <input
+          type="time"
+          value={draft.campus_hours_end}
+          onChange={(e) => onUpdate('campus_hours_end', e.target.value)}
+          className={INPUT_CLASS}
+        />
+      </label>
+    </div>
+  )
+}
+
+function QuotaFields({ draft, onUpdate }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5 py-3">
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Max Queues / Student
+        </span>
+        <input
+          type="number"
+          min={1}
+          max={5}
+          value={draft.max_active_queues_per_student}
+          onChange={(e) => onUpdate('max_active_queues_per_student', e.target.value)}
+          className={INPUT_CLASS}
+        />
+      </label>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Cooldown (mins)
+        </span>
+        <input
+          type="number"
+          min={1}
+          max={120}
+          value={draft.missed_turn_cooldown_mins}
+          onChange={(e) => onUpdate('missed_turn_cooldown_mins', e.target.value)}
+          className={INPUT_CLASS}
+        />
+      </label>
+    </div>
+  )
+}
+
 function buildInitialDraft(settings) {
   return {
     campus_hours_start: toHm(settings?.campus_hours_start || '08:30:00'),
@@ -47,35 +109,50 @@ function buildInitialDraft(settings) {
   }
 }
 
-/**
- * Editable Department Guardrails & Defaults card (AD3) wired to PATCH /api/admin/settings.
- */
-export function DepartmentGuardrailsCard({ settings, isActionPending, runWithLock, onSaved, showToast }) {
+function useGuardrailDraft(settings, runWithLock, onSaved, showToast) {
   const [draft, setDraft] = useState(() => buildInitialDraft(settings))
 
   useEffect(() => {
+    // Why: Sync editable inputs when initial department settings hydrate from GET /api/admin/settings.
     if (settings) setDraft(buildInitialDraft(settings))
   }, [settings])
 
-  const saving = isActionPending('save-dept-settings')
+  const updateField = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }))
 
   const handleSave = async (event) => {
     event.preventDefault()
+    const startHms = toHms(draft.campus_hours_start)
+    const endHms = toHms(draft.campus_hours_end)
+    // Why: Reject inverted working hours upfront so Door QR after-hours privacy cutoffs stay valid.
+    if (!startHms || !endHms || startHms >= endHms) {
+      showToast('Campus start time must be earlier than end time.', 'warning')
+      return
+    }
+    // Why: Double-tap lock prevents overlapping PATCH /api/admin/settings calls on slow connections.
     await runWithLock('save-dept-settings', async () => {
       try {
-        const payload = {
-          campus_hours_start: toHms(draft.campus_hours_start),
-          campus_hours_end: toHms(draft.campus_hours_end),
-          max_active_queues_per_student: Math.max(1, Number(draft.max_active_queues_per_student) || 2),
-          missed_turn_cooldown_mins: Math.max(1, Number(draft.missed_turn_cooldown_mins) || 15),
+        const res = await updateAdminSettings({
+          campus_hours_start: startHms,
+          campus_hours_end: endHms,
+          max_active_queues_per_student: Math.min(5, Math.max(1, Number(draft.max_active_queues_per_student) || 2)),
+          missed_turn_cooldown_mins: Math.min(120, Math.max(1, Number(draft.missed_turn_cooldown_mins) || 15)),
           override_audit_alerts: Boolean(draft.override_audit_alerts),
-        }
-        const res = await updateAdminSettings(payload)
+        })
         onSaved(res.settings)
         showToast('Department guardrails saved.', 'success')
       } catch { /* Central error toast displayed by ToastContext. */ }
     })
   }
+
+  return { draft, updateField, handleSave }
+}
+
+/**
+ * Editable Department Guardrails & Defaults card (AD3) wired to PATCH /api/admin/settings.
+ */
+export function DepartmentGuardrailsCard({ settings, isActionPending, runWithLock, onSaved, showToast }) {
+  const { draft, updateField, handleSave } = useGuardrailDraft(settings, runWithLock, onSaved, showToast)
+  const saving = isActionPending('save-dept-settings')
 
   return (
     <form
@@ -86,61 +163,11 @@ export function DepartmentGuardrailsCard({ settings, isActionPending, runWithLoc
         <ShieldCheck className="h-4 w-4 shrink-0 text-light-accent-warm-fg dark:text-dark-accent-warm-fg" strokeWidth={1.75} />
         <h2 className="font-title text-title-sm truncate">Department Guardrails & Defaults</h2>
       </div>
-      <div className="grid grid-cols-2 gap-2.5 py-3">
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Campus Start
-          </span>
-          <input
-            type="time"
-            value={draft.campus_hours_start}
-            onChange={(e) => setDraft((prev) => ({ ...prev, campus_hours_start: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Campus End
-          </span>
-          <input
-            type="time"
-            value={draft.campus_hours_end}
-            onChange={(e) => setDraft((prev) => ({ ...prev, campus_hours_end: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-        </label>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 py-3">
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Max Queues / Student
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={5}
-            value={draft.max_active_queues_per_student}
-            onChange={(e) => setDraft((prev) => ({ ...prev, max_active_queues_per_student: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Cooldown (mins)
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={120}
-            value={draft.missed_turn_cooldown_mins}
-            onChange={(e) => setDraft((prev) => ({ ...prev, missed_turn_cooldown_mins: e.target.value }))}
-            className={INPUT_CLASS}
-          />
-        </label>
-      </div>
+      <TimeWindowFields draft={draft} onUpdate={updateField} />
+      <QuotaFields draft={draft} onUpdate={updateField} />
       <AuditAlertsToggleRow
         enabled={draft.override_audit_alerts}
-        onToggle={() => setDraft((prev) => ({ ...prev, override_audit_alerts: !prev.override_audit_alerts }))}
+        onToggle={() => updateField('override_audit_alerts', !draft.override_audit_alerts)}
       />
       <div className="py-3">
         <button

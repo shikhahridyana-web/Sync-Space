@@ -1,6 +1,24 @@
 import { ClipboardList } from 'lucide-react'
 import { ADMIN_ACTION_LABELS, formatUtcTimestampShort } from '../../utils/adminFormatters.js'
 
+function AuditLogRow({ log }) {
+  return (
+    <li className="flex flex-col gap-0.5 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-label text-label-sm truncate text-light-text-primary dark:text-dark-text-primary">
+          {ADMIN_ACTION_LABELS[log.action] || log.action} · {log.target_name}
+        </span>
+        <span className="font-mono text-mono-code shrink-0 whitespace-nowrap text-light-text-secondary dark:text-dark-text-secondary">
+          {formatUtcTimestampShort(log.created_at)}
+        </span>
+      </div>
+      <p className="font-body text-body-sm line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
+        {log.reason} — {log.admin_name}
+      </p>
+    </li>
+  )
+}
+
 /**
  * Compact recent admin audit log feed displaying recorded overrides, approvals, and bans.
  */
@@ -26,21 +44,7 @@ export function AdminAuditLogCard({ adminLogs }) {
         </p>
       ) : (
         <ul className="divide-y divide-light-border-subtle dark:divide-dark-border-subtle">
-          {recent.map((log) => (
-            <li key={log.id} className="flex flex-col gap-0.5 px-4 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-label text-label-sm truncate text-light-text-primary dark:text-dark-text-primary">
-                  {ADMIN_ACTION_LABELS[log.action] || log.action} · {log.target_name}
-                </span>
-                <span className="font-mono text-mono-code shrink-0 whitespace-nowrap text-light-text-secondary dark:text-dark-text-secondary">
-                  {formatUtcTimestampShort(log.created_at)}
-                </span>
-              </div>
-              <p className="font-body text-body-sm line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
-                {log.reason} — {log.admin_name}
-              </p>
-            </li>
-          ))}
+          {recent.map((log) => <AuditLogRow key={log.id} log={log} />)}
         </ul>
       )}
     </section>

@@ -9,7 +9,7 @@ import {
 } from '../../services/mockData.js'
 
 const BTN_CLASS =
-  'min-h-[40px] rounded-md border border-light-border-strong bg-light-surface px-2.5 py-1.5 text-left font-label text-label-sm text-light-text-primary hover:bg-light-surface-subtle dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle'
+  'min-h-[44px] rounded-md border border-light-border-strong bg-light-surface px-2.5 py-1.5 text-left font-label text-label-sm text-light-text-primary hover:bg-light-surface-subtle dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle'
 
 function buildAdminSimActions(showToast, refreshAll) {
   const run = (fn, msg) => {
@@ -56,11 +56,11 @@ export function AdminMockScenarioPanel({ onRefresh }) {
 
   return (
     <details className="rounded-lg border border-dashed border-light-border-strong bg-light-surface-subtle p-3 dark:border-dark-border-strong dark:bg-dark-surface-subtle">
-      <summary className="flex min-h-[36px] cursor-pointer items-center gap-2 font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+      <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
         <FlaskConical className="h-4 w-4 shrink-0 text-light-accent-warm-fg dark:text-dark-accent-warm-fg" strokeWidth={1.75} />
         Admin Edge-Case Simulator (USE_MOCK only)
       </summary>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {actions.map((item) => (
           <button key={item.label} type="button" onClick={item.onClick} className={BTN_CLASS}>
             {item.label}
@@ -69,7 +69,7 @@ export function AdminMockScenarioPanel({ onRefresh }) {
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-light-accent-warm bg-light-accent-warm-subtle px-2.5 py-1.5 font-label text-label-sm font-semibold text-light-accent-warm-fg dark:border-dark-accent-warm dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-light-accent-warm bg-light-accent-warm-subtle px-2.5 py-1.5 font-label text-label-sm font-semibold text-light-accent-warm-fg dark:border-dark-accent-warm dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg"
         >
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
           Reset Seed

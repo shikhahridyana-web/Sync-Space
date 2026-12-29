@@ -6,6 +6,7 @@ import { OverrideConfirmModal } from '../../components/admin/OverrideConfirmModa
 import { PendingApprovalsSection } from '../../components/admin/PendingApprovalsSection.jsx'
 import { ConnectionSyncBanner } from '../../components/common/ConnectionSyncBanner.jsx'
 import { useAdminSync } from '../../context/AdminSyncContext.jsx'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useSubmitLock } from '../../hooks/useSubmitLock.js'
 import {
@@ -14,6 +15,7 @@ import {
   approveFaculty,
   rejectFaculty,
 } from '../../services/api.js'
+import { getDepartmentShortCode } from '../../utils/studentFormatters.js'
 
 function buildConfirmConfig(pendingOverride) {
   if (!pendingOverride) return null
@@ -39,53 +41,41 @@ function buildConfirmConfig(pendingOverride) {
 }
 
 function useApprovalHandlers(runWithLock, refreshAll, showToast) {
-  const handleApprove = async (prof) => {
-    // Why: Double-tap submit lock avoids duplicate approval audit logs on slow connections.
-    await runWithLock(`approve-${prof.id}`, async () => {
+  const [activeApproval, setActiveApproval] = useState(null)
+
+  const submitDecision = async (prof, action, requestFn, message, variant) => {
+    // Why: Use one shared lock per professor so rapid Approve + Reject taps never race in the same frame.
+    await runWithLock(`faculty-approval-${prof.id}`, async () => {
+      setActiveApproval({ profId: prof.id, action })
       try {
-        await approveFaculty(prof.id)
-        showToast(`${prof.full_name} approved for live office hours.`, 'success')
+        await requestFn(prof.id)
+        showToast(message, variant)
         await refreshAll()
-      } catch { /* Central toast handled by ToastContext. */ }
+      } catch {
+        // Central toast handled by ToastContext.
+      } finally {
+        setActiveApproval(null)
+      }
     })
   }
 
-  const handleReject = async (prof) => {
-    await runWithLock(`reject-${prof.id}`, async () => {
-      try {
-        await rejectFaculty(prof.id)
-        showToast(`${prof.full_name} rejected.`, 'info')
-        await refreshAll()
-      } catch { /* Central toast handled by ToastContext. */ }
-    })
+  return {
+    activeApproval,
+    handleApprove: (prof) =>
+      submitDecision(prof, 'approve', approveFaculty, `${prof.full_name} approved for live office hours.`, 'success'),
+    handleReject: (prof) => submitDecision(prof, 'reject', rejectFaculty, `${prof.full_name} rejected.`, 'info'),
   }
-
-  return { handleApprove, handleReject }
 }
 
-/**
- * Screen AD1 — Department Admin Faculty Approvals, Emergency Overrides & Audit Log.
- */
-export function AdminOverridesPage() {
-  const {
-    pendingFaculty,
-    professors,
-    adminLogs,
-    isOnline,
-    justReconnected,
-    refreshAll,
-  } = useAdminSync()
-  const { showToast } = useToast()
-  const { isActionPending, runWithLock } = useSubmitLock()
+function useOverrideModalState(runWithLock, refreshAll, showToast) {
   const [pendingOverride, setPendingOverride] = useState(null)
-  const { handleApprove, handleReject } = useApprovalHandlers(runWithLock, refreshAll, showToast)
-
   const confirmConfig = buildConfirmConfig(pendingOverride)
   const modalLockKey = pendingOverride ? `${pendingOverride.type}-${pendingOverride.prof.id}` : 'override'
 
   const handleConfirmOverride = async (reason) => {
     if (!pendingOverride) return
     const { type, prof } = pendingOverride
+    // Why: Require confirmation modal + lock so destructive leave/reset overrides never execute twice.
     await runWithLock(modalLockKey, async () => {
       try {
         if (type === 'leave') {
@@ -101,29 +91,76 @@ export function AdminOverridesPage() {
     })
   }
 
+  return { pendingOverride, setPendingOverride, confirmConfig, modalLockKey, handleConfirmOverride }
+}
+
+function OverridesPageHeader({ department, pendingCount }) {
+  const dept = getDepartmentShortCode(department || 'CSE')
   return (
-    <div className="flex flex-col gap-3">
-      <ConnectionSyncBanner isOnline={isOnline} justReconnected={justReconnected} trailingLabel="Admin" />
-      <section className="flex items-center justify-between gap-2">
-        <h1 className="font-title truncate text-base font-semibold text-light-text-primary dark:text-dark-text-primary">
-          CSE Department Admin
-        </h1>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-light-accent-warm-subtle px-2.5 py-1 font-label text-label-sm text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">
-          {pendingFaculty.length} Pending Approvals
-        </span>
+    <section className="flex items-center justify-between gap-2">
+      <h1 className="font-headline text-headline-md truncate text-light-text-primary dark:text-dark-text-primary">
+        {dept} Department Admin
+      </h1>
+      <span className="shrink-0 whitespace-nowrap rounded-full bg-light-accent-warm-subtle px-2.5 py-1 font-label text-label-sm text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">
+        {pendingCount} Pending Approvals
+      </span>
+    </section>
+  )
+}
+
+function OverridesContent({ isLoaded, pendingFaculty, professors, adminLogs, isActionPending, activeApproval, onApprove, onReject, onMarkLeave, onResetQueue }) {
+  if (!isLoaded) {
+    return (
+      <section className="rounded-lg border border-light-border-subtle bg-light-surface p-5 text-center dark:border-dark-border-subtle dark:bg-dark-surface">
+        <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Loading department overview...
+        </p>
       </section>
+    )
+  }
+  return (
+    <>
       <PendingApprovalsSection
         pendingFaculty={pendingFaculty}
         isActionPending={isActionPending}
+        activeApproval={activeApproval}
+        onApprove={onApprove}
+        onReject={onReject}
+      />
+      <EmergencyOverridesSection professors={professors} onMarkLeave={onMarkLeave} onResetQueue={onResetQueue} />
+      <AdminAuditLogCard adminLogs={adminLogs} />
+    </>
+  )
+}
+
+/**
+ * Screen AD1 — Department Admin Faculty Approvals, Emergency Overrides & Audit Log.
+ */
+export function AdminOverridesPage() {
+  const { user } = useAuth()
+  const { pendingFaculty, professors, adminLogs, isLoaded, isOnline, justReconnected, refreshAll } = useAdminSync()
+  const { showToast } = useToast()
+  const { isActionPending, runWithLock } = useSubmitLock()
+  const { activeApproval, handleApprove, handleReject } = useApprovalHandlers(runWithLock, refreshAll, showToast)
+  const { setPendingOverride, confirmConfig, modalLockKey, handleConfirmOverride } =
+    useOverrideModalState(runWithLock, refreshAll, showToast)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ConnectionSyncBanner isOnline={isOnline} justReconnected={justReconnected} trailingLabel="Admin" />
+      <OverridesPageHeader department={user?.department} pendingCount={pendingFaculty.length} />
+      <OverridesContent
+        isLoaded={isLoaded}
+        pendingFaculty={pendingFaculty}
+        professors={professors}
+        adminLogs={adminLogs}
+        isActionPending={isActionPending}
+        activeApproval={activeApproval}
         onApprove={(prof) => void handleApprove(prof)}
         onReject={(prof) => void handleReject(prof)}
-      />
-      <EmergencyOverridesSection
-        professors={professors}
         onMarkLeave={(prof) => setPendingOverride({ type: 'leave', prof })}
         onResetQueue={(prof) => setPendingOverride({ type: 'reset', prof })}
       />
-      <AdminAuditLogCard adminLogs={adminLogs} />
       <AdminMockScenarioPanel onRefresh={refreshAll} />
       <OverrideConfirmModal
         isOpen={Boolean(confirmConfig)}

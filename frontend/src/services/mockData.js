@@ -1638,7 +1638,12 @@ function validateBlockFields(block, index) {
   const email = String(block?.prof_email || '').trim().toLowerCase()
   const prof = state.users.find((u) => u.role === 'PROFESSOR' && u.email.toLowerCase() === email)
   if (!prof) issues.push(`${label}: unknown faculty email "${block?.prof_email || ''}"`)
-  const dow = Number(block?.day_of_week)
+  const rawDow = block?.day_of_week
+  // Why: Reject null or blank day_of_week explicitly because Number(null) and Number('') coerce to 0 (Monday).
+  const dow =
+    rawDow === null || rawDow === undefined || String(rawDow).trim() === ''
+      ? NaN
+      : Number(rawDow)
   if (!Number.isInteger(dow) || dow < 0 || dow > 6) issues.push(`${label}: day_of_week must be 0–6`)
   const start = normalizeTimeValue(block?.start_time)
   const end = normalizeTimeValue(block?.end_time)
@@ -1777,8 +1782,21 @@ function handleAdminStudentAction(studentId, action, body, adminUser) {
 
 function isStudentFlaggedOrCoolingDown(student) {
   if (student.role !== 'STUDENT') return false
+  const hasActiveBan = Boolean(student.banned_until && Date.parse(student.banned_until) > Date.now())
   const hasActiveCooldown = Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > Date.now())
-  return student.consecutive_misses > 0 || Boolean(student.banned_until) || hasActiveCooldown
+  // Why: Exclude already-expired bans when consecutive_misses is 0 so cleared accounts drop off the flagged list.
+  return student.consecutive_misses > 0 || hasActiveBan || hasActiveCooldown
+}
+
+function handleUpdateAdminSettings(body) {
+  const nextStart = body?.campus_hours_start ?? state.settings.campus_hours_start
+  const nextEnd = body?.campus_hours_end ?? state.settings.campus_hours_end
+  // Why: Enforce valid working-hours ordering so after-hours Door QR privacy cutoffs never invert.
+  if (nextStart >= nextEnd) {
+    return errorResponse(422, 'VALIDATION_ERROR', 'Campus start time must be earlier than end time.')
+  }
+  Object.assign(state.settings, body || {})
+  return okResponse(200, { settings: state.settings })
 }
 
 function handleAdminRoute(method, path, body, authToken) {
@@ -1802,10 +1820,7 @@ function handleAdminRoute(method, path, body, authToken) {
     return okResponse(200, { flagged_students: state.users.filter(isStudentFlaggedOrCoolingDown) })
   }
   if (method === 'GET' && path === '/api/admin/settings') return okResponse(200, { settings: state.settings })
-  if (method === 'PATCH' && path === '/api/admin/settings') {
-    Object.assign(state.settings, body || {})
-    return okResponse(200, { settings: state.settings })
-  }
+  if (method === 'PATCH' && path === '/api/admin/settings') return handleUpdateAdminSettings(body)
   const facultyMatch = path.match(/^\/api\/admin\/faculty\/(\d+)\/(approve|reject|leave|reset-queue)$/)
   if (method === 'POST' && facultyMatch) return handleAdminFacultyAction(facultyMatch[1], facultyMatch[2], body, auth.user)
   const studentMatch = path.match(/^\/api\/admin\/students\/(\d+)\/(ban|unban)$/)

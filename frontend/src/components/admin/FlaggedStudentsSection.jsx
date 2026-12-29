@@ -28,10 +28,11 @@ function useRemainingHoursLabel(targetIso) {
 }
 
 function StudentModerationBadge({ student, banRemaining }) {
+  // Why: Compare cooldown expiry against synced server UTC so lagging device clocks stay accurate.
   const hasCooldown = Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > getServerNowMs())
   if (banRemaining) {
     return (
-      <span className="shrink-0 whitespace-nowrap rounded-full bg-light-surface-subtle px-2.5 py-1 font-mono text-[11px] font-medium text-light-text-secondary border border-light-border-subtle dark:bg-dark-surface-subtle dark:border-dark-border-subtle dark:text-dark-text-secondary">
+      <span className="shrink-0 whitespace-nowrap rounded-full border border-light-border-subtle bg-light-surface-subtle px-2.5 py-1 font-mono text-[11px] font-medium text-light-text-secondary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary">
         Banned · {banRemaining}
       </span>
     )
@@ -50,14 +51,51 @@ function StudentModerationBadge({ student, banRemaining }) {
   )
 }
 
+function BanDurationControls({ student, durationHours, busy, onChangeDuration, onApplyBan }) {
+  return (
+    <div className="flex items-center gap-2">
+      <select
+        aria-label={`Ban duration for ${student.full_name}`}
+        value={durationHours}
+        onChange={(e) => onChangeDuration(Number(e.target.value))}
+        className="min-h-[44px] min-w-0 flex-1 rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 font-body text-body-sm text-light-text-primary focus:border-light-primary focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary dark:focus:border-dark-primary"
+      >
+        {BAN_DURATION_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onApplyBan(student, durationHours)}
+        className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-light-accent-warm-fg px-4 font-label text-label-sm text-white hover:bg-light-destructive disabled:cursor-wait disabled:opacity-70 dark:bg-dark-destructive dark:text-dark-on-destructive"
+      >
+        Apply Ban
+      </button>
+    </div>
+  )
+}
+
+function LiftRestrictionButton({ student, busy, isUnbanning, banRemaining, onLift }) {
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onLift(student)}
+      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-light-primary bg-light-surface px-3 font-label text-label-sm font-semibold text-light-primary hover:bg-light-primary-subtle/40 disabled:cursor-wait disabled:opacity-70 dark:border-dark-primary dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-primary-subtle/40"
+    >
+      {isUnbanning && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
+      {banRemaining ? 'Lift Restriction' : 'Lift Cooldown'}
+    </button>
+  )
+}
+
 function FlaggedStudentCard({ student, isActionPending, onRequestBan, onLiftRestriction }) {
   const [durationHours, setDurationHours] = useState(24)
   const banRemaining = useRemainingHoursLabel(student.banned_until)
-  const hasCooldown = Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > getServerNowMs())
-  const isRestricted = Boolean(banRemaining) || hasCooldown
+  const isRestricted = Boolean(banRemaining) || Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > getServerNowMs())
   const unbanKey = `unban-${student.id}`
-  const banKey = `ban-${student.id}`
-  const busy = isActionPending(unbanKey) || isActionPending(banKey)
+  const busy = isActionPending(unbanKey) || isActionPending(`ban-${student.id}`)
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
@@ -78,36 +116,15 @@ function FlaggedStudentCard({ student, isActionPending, onRequestBan, onLiftRest
         </p>
       )}
       {isRestricted ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onLiftRestriction(student)}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-light-primary bg-light-surface px-3 font-label text-label-sm font-semibold text-light-primary hover:bg-light-primary-subtle/40 disabled:cursor-wait disabled:opacity-70 dark:border-dark-primary dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-primary-subtle/40"
-        >
-          {isActionPending(unbanKey) && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
-          {banRemaining ? 'Lift Restriction' : 'Lift Cooldown'}
-        </button>
+        <LiftRestrictionButton
+          student={student}
+          busy={busy}
+          isUnbanning={isActionPending(unbanKey)}
+          banRemaining={banRemaining}
+          onLift={onLiftRestriction}
+        />
       ) : (
-        <div className="flex items-center gap-2">
-          <select
-            aria-label={`Ban duration for ${student.full_name}`}
-            value={durationHours}
-            onChange={(e) => setDurationHours(Number(e.target.value))}
-            className="min-h-[44px] flex-1 rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 font-body text-body-sm text-light-text-primary focus:border-light-primary focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary dark:focus:border-dark-primary"
-          >
-            {BAN_DURATION_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onRequestBan(student, durationHours)}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-light-accent-warm-fg px-4 font-label text-label-sm text-white hover:bg-light-destructive disabled:cursor-wait disabled:opacity-70 dark:bg-dark-destructive dark:text-dark-on-destructive"
-          >
-            Apply Ban
-          </button>
-        </div>
+        <BanDurationControls student={student} durationHours={durationHours} busy={busy} onChangeDuration={setDurationHours} onApplyBan={onRequestBan} />
       )}
     </article>
   )

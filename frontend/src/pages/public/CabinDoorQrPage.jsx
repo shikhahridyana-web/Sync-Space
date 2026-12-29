@@ -38,7 +38,7 @@ function PublicCabinHeader() {
           type="button"
           onClick={toggleTheme}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-highlight-sand"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-highlight-sand"
         >
           {isDark ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
         </button>
@@ -70,7 +70,7 @@ function LiveDoorSyncBar({ lastSyncedAt, isSyncing, isOnline, onRefresh }) {
         type="button"
         onClick={onRefresh}
         disabled={isSyncing}
-        className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 font-label text-label-sm hover:bg-black/5 disabled:opacity-70 dark:hover:bg-white/10"
+        className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 font-label text-label-sm hover:bg-black/5 disabled:opacity-70 dark:hover:bg-white/10"
       >
         <RefreshCw
           className={`h-3.5 w-3.5 shrink-0 ${isSyncing ? 'animate-[spinLinear_900ms_linear_infinite]' : ''}`}
@@ -175,7 +175,7 @@ function PublicMockAfterHoursToggle({ profId, isAfterHours, onToggled }) {
     <button
       type="button"
       onClick={handleToggle}
-      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-md border border-dashed border-light-border-strong bg-light-surface-subtle px-3 font-label text-label-sm text-light-text-secondary hover:bg-light-surface dark:border-dark-border-strong dark:bg-dark-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface"
+      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-dashed border-light-border-strong bg-light-surface-subtle px-3 font-label text-label-sm text-light-text-secondary hover:bg-light-surface dark:border-dark-border-strong dark:bg-dark-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface"
     >
       <FlaskConical className="h-4 w-4 shrink-0 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
       {isAfterHours ? 'Preview In-Hours Mode (Mock)' : 'Preview After-Hours Privacy Mask (Mock)'}
@@ -229,13 +229,7 @@ function CabinBody({ cabin, errorMsg }) {
   )
 }
 
-/**
- * Screen S10 — Zero-install unauthenticated public Cabin Door QR view (/cabin/:profId).
- * Auto-refreshes every 10s with unmount cleanup and never redirects logged-out visitors to /login.
- */
-export function CabinDoorQrPage() {
-  const { profId } = useParams()
-  const { isAuthenticated, user } = useAuth()
+function usePublicCabinData(profId) {
   const [cabin, setCabin] = useState(null)
   const [errorMsg, setErrorMsg] = useState(null)
   const hasCabinRef = useRef(false)
@@ -262,10 +256,24 @@ export function CabinDoorQrPage() {
 
   // Why: Poll every 10s with sendPings=false so public visitors never hit auth-only heartbeat routes,
   // while still getting automatic interval cleanup on unmount and instant 'online' reconnect sync.
-  const { isOnline, isSyncing, justReconnected, lastSyncedAt, refreshNow } = useLivePolling(
-    fetchCabin,
-    { enabled: true, intervalMs: PUBLIC_POLL_INTERVAL_MS, sendPings: false },
-  )
+  const polling = useLivePolling(fetchCabin, {
+    enabled: true,
+    intervalMs: PUBLIC_POLL_INTERVAL_MS,
+    sendPings: false,
+  })
+
+  return { cabin, errorMsg, ...polling }
+}
+
+/**
+ * Screen S10 — Zero-install unauthenticated public Cabin Door QR view (/cabin/:profId).
+ * Auto-refreshes every 10s with unmount cleanup and never redirects logged-out visitors to /login.
+ */
+export function CabinDoorQrPage() {
+  const { profId } = useParams()
+  const { isAuthenticated, user } = useAuth()
+  const { cabin, errorMsg, isOnline, isSyncing, justReconnected, lastSyncedAt, refreshNow } =
+    usePublicCabinData(profId)
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col overflow-x-clip bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">

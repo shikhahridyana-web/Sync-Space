@@ -101,9 +101,12 @@ function splitCsvLine(line) {
 }
 
 function normalizeParsedBlock(raw = {}) {
+  const rawDow = String(raw.day_of_week ?? '').trim()
+  // Why: Preserve blank or non-numeric day_of_week instead of coercing to 0 so invalid CSV rows fail validation.
+  const dayOfWeek = rawDow === '' ? null : Number(rawDow)
   return {
     prof_email: String(raw.prof_email || '').trim(),
-    day_of_week: Number(raw.day_of_week ?? 0),
+    day_of_week: dayOfWeek,
     start_time: toHms(raw.start_time || ''),
     end_time: toHms(raw.end_time || ''),
     block_type: String(raw.block_type || 'LECTURE').trim().toUpperCase(),
@@ -182,12 +185,4 @@ export function formatSyncedAgoLabel(lastSyncedAt) {
   if (elapsedSec < 4) return 'Synced just now'
   if (elapsedSec < 60) return `Synced ${elapsedSec}s ago`
   return `Synced ${Math.floor(elapsedSec / 60)}m ago`
-}
-
-export function buildSampleCsvDownloadText() {
-  const header = 'prof_email,day_of_week,start_time,end_time,block_type,title,room'
-  const rows = SAMPLE_TIMETABLE_BLOCKS.map((b) =>
-    [b.prof_email, b.day_of_week, b.start_time, b.end_time, b.block_type, b.title, b.room].join(','),
-  )
-  return [header, ...rows].join('\n')
 }

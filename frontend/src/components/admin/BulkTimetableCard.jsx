@@ -14,89 +14,115 @@ import {
 import { GuardrailNotice } from '../common/GuardrailNotice.jsx'
 
 const INPUT_CLASS =
-  'min-h-[40px] w-full rounded-md border border-light-border-subtle bg-light-surface px-2.5 font-body text-body-sm text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle'
+  'min-h-[44px] min-w-0 w-full rounded-md border border-light-border-subtle bg-light-surface px-2.5 font-body text-body-sm text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle'
+
+function RowHeader({ index, onRemove }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
+        Block #{index + 1}
+      </span>
+      <button
+        type="button"
+        onClick={() => onRemove(index)}
+        aria-label={`Remove timetable block ${index + 1}`}
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm text-light-destructive hover:bg-light-destructive-subtle dark:text-dark-accent-warm-fg dark:hover:bg-dark-destructive-subtle"
+      >
+        <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+      </button>
+    </div>
+  )
+}
+
+function CourseRoomFields({ row, onUpdate }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <input
+        type="text"
+        aria-label="Block title"
+        placeholder="Course / Office Hours"
+        value={row.title}
+        onChange={(e) => onUpdate('title', e.target.value)}
+        className={INPUT_CLASS}
+      />
+      <input
+        type="text"
+        aria-label="Room or cabin"
+        placeholder="AB1-312"
+        value={row.room}
+        onChange={(e) => onUpdate('room', e.target.value)}
+        className={INPUT_CLASS}
+      />
+    </div>
+  )
+}
+
+function DayTypeFields({ row, onUpdate }) {
+  const hasValidDow = Number.isInteger(row.day_of_week) && row.day_of_week >= 0 && row.day_of_week <= 6
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <select
+        aria-label="Day of week"
+        value={hasValidDow ? row.day_of_week : ''}
+        onChange={(e) => onUpdate('day_of_week', e.target.value === '' ? null : Number(e.target.value))}
+        className={INPUT_CLASS}
+      >
+        {!hasValidDow && <option value="">Invalid day</option>}
+        {DAY_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+      <select
+        aria-label="Block type"
+        value={row.block_type}
+        onChange={(e) => onUpdate('block_type', e.target.value)}
+        className={INPUT_CLASS}
+      >
+        {BLOCK_TYPE_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function TimeRangeFields({ row, onUpdate }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <input
+        type="time"
+        aria-label="Start time"
+        value={toHm(row.start_time)}
+        onChange={(e) => onUpdate('start_time', toHms(e.target.value))}
+        className={`${INPUT_CLASS} font-mono`}
+      />
+      <input
+        type="time"
+        aria-label="End time"
+        value={toHm(row.end_time)}
+        onChange={(e) => onUpdate('end_time', toHms(e.target.value))}
+        className={`${INPUT_CLASS} font-mono`}
+      />
+    </div>
+  )
+}
 
 function TimetableRowEditor({ row, index, onChange, onRemove }) {
-  const update = (field, value) => onChange(index, { ...row, [field]: value })
+  const onUpdate = (field, value) => onChange(index, { ...row, [field]: value })
   return (
     <div className="flex flex-col gap-2 rounded-md border border-light-border-subtle bg-light-surface-subtle p-3 dark:border-dark-border-subtle dark:bg-dark-surface-subtle">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-mono-code text-light-text-secondary dark:text-dark-text-secondary">
-          Block #{index + 1}
-        </span>
-        <button
-          type="button"
-          onClick={() => onRemove(index)}
-          aria-label={`Remove timetable block ${index + 1}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-light-destructive hover:bg-light-destructive-subtle dark:text-dark-accent-warm-fg dark:hover:bg-dark-destructive-subtle"
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-        </button>
-      </div>
+      <RowHeader index={index} onRemove={onRemove} />
       <input
         type="email"
         aria-label="Faculty email"
         placeholder="prof@syncspace.demo"
         value={row.prof_email}
-        onChange={(e) => update('prof_email', e.target.value)}
+        onChange={(e) => onUpdate('prof_email', e.target.value)}
         className={INPUT_CLASS}
       />
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          type="text"
-          aria-label="Block title"
-          placeholder="Course / Office Hours"
-          value={row.title}
-          onChange={(e) => update('title', e.target.value)}
-          className={INPUT_CLASS}
-        />
-        <input
-          type="text"
-          aria-label="Room or cabin"
-          placeholder="AB1-312"
-          value={row.room}
-          onChange={(e) => update('room', e.target.value)}
-          className={INPUT_CLASS}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <select
-          aria-label="Day of week"
-          value={row.day_of_week}
-          onChange={(e) => update('day_of_week', Number(e.target.value))}
-          className={INPUT_CLASS}
-        >
-          {DAY_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Block type"
-          value={row.block_type}
-          onChange={(e) => update('block_type', e.target.value)}
-          className={INPUT_CLASS}
-        >
-          {BLOCK_TYPE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          type="time"
-          aria-label="Start time"
-          value={toHm(row.start_time)}
-          onChange={(e) => update('start_time', toHms(e.target.value))}
-          className={`${INPUT_CLASS} font-mono`}
-        />
-        <input
-          type="time"
-          aria-label="End time"
-          value={toHm(row.end_time)}
-          onChange={(e) => update('end_time', toHms(e.target.value))}
-          className={`${INPUT_CLASS} font-mono`}
-        />
-      </div>
+      <CourseRoomFields row={row} onUpdate={onUpdate} />
+      <DayTypeFields row={row} onUpdate={onUpdate} />
+      <TimeRangeFields row={row} onUpdate={onUpdate} />
     </div>
   )
 }
@@ -122,7 +148,7 @@ function ValidationResultNotice({ result }) {
 
 function UploadDropzone({ fileInputRef, onFileSelected, onLoadSample }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <input
         ref={fileInputRef}
         type="file"
@@ -133,7 +159,7 @@ function UploadDropzone({ fileInputRef, onFileSelected, onLoadSample }) {
       <button
         type="button"
         onClick={() => fileInputRef.current?.click()}
-        className="flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-light-primary bg-light-surface-subtle p-4 text-center transition-colors hover:bg-light-primary-subtle/30 dark:border-dark-primary dark:bg-dark-surface-subtle dark:hover:bg-dark-primary-subtle/30"
+        className="flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-light-primary bg-light-surface-subtle p-4 text-center transition-colors hover:bg-light-primary-subtle/30 dark:border-dark-primary dark:bg-dark-surface-subtle dark:hover:bg-dark-primary-subtle/30"
       >
         <Upload className="h-5 w-5 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
         <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">
@@ -146,7 +172,7 @@ function UploadDropzone({ fileInputRef, onFileSelected, onLoadSample }) {
       <button
         type="button"
         onClick={onLoadSample}
-        className="font-label text-label-sm self-end text-light-primary hover:underline dark:text-dark-primary"
+        className="inline-flex min-h-[44px] items-center self-end px-2 font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
       >
         Load Sample Blocks
       </button>
@@ -154,8 +180,9 @@ function UploadDropzone({ fileInputRef, onFileSelected, onLoadSample }) {
   )
 }
 
-function BulkActionButtons({ rowCount, isValidating, isPublishing, onValidate, onPublish }) {
-  const locked = rowCount === 0 || isValidating || isPublishing
+function BulkActionButtons({ rowCount, isBatchBusy, activeMode, onValidate, onPublish }) {
+  // Why: Disable both batch actions when no rows exist or a bulk validation/publish request is in flight.
+  const locked = rowCount === 0 || isBatchBusy
   return (
     <div className="grid grid-cols-2 gap-2">
       <button
@@ -164,7 +191,7 @@ function BulkActionButtons({ rowCount, isValidating, isPublishing, onValidate, o
         onClick={onValidate}
         className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-[1.5px] border-light-primary bg-light-surface px-3 font-label text-label-sm font-semibold text-light-primary hover:bg-light-primary-subtle/40 disabled:cursor-not-allowed disabled:opacity-55 dark:border-dark-primary dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-primary-subtle/40"
       >
-        {isValidating && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
+        {isBatchBusy && activeMode === 'validate' && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
         Validate
       </button>
       <button
@@ -173,7 +200,7 @@ function BulkActionButtons({ rowCount, isValidating, isPublishing, onValidate, o
         onClick={onPublish}
         className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-light-primary px-3 font-label text-label-sm text-light-on-primary hover:bg-light-primary-hover disabled:cursor-not-allowed disabled:opacity-55 dark:bg-dark-primary dark:text-dark-on-primary dark:hover:bg-dark-primary-hover"
       >
-        {isPublishing && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
+        {isBatchBusy && activeMode === 'publish' && <Loader2 className="h-4 w-4 animate-[spinLinear_900ms_linear_infinite]" />}
         Publish All
       </button>
     </div>
@@ -190,50 +217,81 @@ function stripRowIds(rows) {
   return rows.map(({ _rowId, ...payload }) => payload)
 }
 
-/**
- * Bulk Semester Timetable Upload & Structured Editor (AD2) matching POST /api/admin/timetables/bulk.
- */
-export function BulkTimetableCard({ isActionPending, runWithLock, onPublished, showToast }) {
-  const fileInputRef = useRef(null)
+async function parseUploadedTimetableFile(file, rowIdRef) {
+  const text = await file.text()
+  const parsed = file.name.toLowerCase().endsWith('.json') ? parseTimetableJson(text) : parseTimetableCsv(text)
+  return parsed.map((item) => wrapRow(item, rowIdRef))
+}
+
+function useBulkTimetableState(runWithLock, onPublished, showToast) {
   const rowIdRef = useRef(0)
   const [blocks, setBlocks] = useState(() => [wrapRow(createEmptyTimetableRow(), rowIdRef)])
   const [parseError, setParseError] = useState(null)
   const [validation, setValidation] = useState(null)
+  const [activeMode, setActiveMode] = useState(null)
 
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0]
+    // Why: Reset input value so re-selecting the same edited CSV/JSON file still triggers onChange.
     event.target.value = ''
     if (!file) return
     setParseError(null)
     setValidation(null)
     try {
-      const text = await file.text()
-      const lower = file.name.toLowerCase()
-      const parsed = lower.endsWith('.json') ? parseTimetableJson(text) : parseTimetableCsv(text)
-      setBlocks(parsed.map((item) => wrapRow(item, rowIdRef)))
-      showToast(`Loaded ${parsed.length} timetable block(s) from ${file.name}.`, 'info')
-    } catch (err) {
-      setParseError(err.message || 'Could not parse uploaded file.')
-    }
+      const nextBlocks = await parseUploadedTimetableFile(file, rowIdRef)
+      setBlocks(nextBlocks)
+      showToast(`Loaded ${nextBlocks.length} timetable block(s) from ${file.name}.`, 'info')
+    } catch (err) { setParseError(err.message || 'Could not parse uploaded file.') }
   }
 
-  const handleSubmit = async (validateOnly) => {
-    const key = validateOnly ? 'bulk-validate' : 'bulk-publish'
+  const handleSubmit = (validateOnly) => {
     setParseError(null)
     const payloadBlocks = stripRowIds(blocks)
-    // Why: Double-tap lock prevents publishing the exact same semester batch twice on slow connections.
-    await runWithLock(key, async () => {
+    // Why: Share one 'bulk-timetable' lock so Validate and Publish All cannot race in the same frame.
+    return runWithLock('bulk-timetable', async () => {
+      setActiveMode(validateOnly ? 'validate' : 'publish')
       try {
         const res = await bulkUploadTimetables({ blocks: payloadBlocks, validate_only: validateOnly })
         setValidation({ ...res, checkedCount: payloadBlocks.length, published: !validateOnly && res.valid })
         if (!validateOnly && res.valid) {
           showToast(`Published ${res.inserted_count} timetable block(s).`, 'success')
           await onPublished()
-        } else if (!res.valid) {
-          showToast(`Found ${res.conflicts.length} conflict(s). Review below.`, 'warning')
-        }
-      } catch { /* Error toast handled centrally in ToastContext. */ }
+        } else if (!res.valid) showToast(`Found ${res.conflicts.length} conflict(s). Review below.`, 'warning')
+      } catch { /* Error toast handled centrally in ToastContext. */ } finally { setActiveMode(null) }
     })
+  }
+
+  return { rowIdRef, blocks, setBlocks, parseError, setParseError, validation, setValidation, activeMode, handleFileChange, handleSubmit }
+}
+
+function BlocksEditorList({ blocks, onChangeRow, onRemoveRow, onAddRow }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {blocks.map((row, idx) => (
+        <TimetableRowEditor key={row._rowId} row={row} index={idx} onChange={onChangeRow} onRemove={onRemoveRow} />
+      ))}
+      <button
+        type="button"
+        onClick={onAddRow}
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface font-label text-label-sm text-light-text-primary hover:bg-light-surface-subtle dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
+      >
+        <Plus className="h-4 w-4" strokeWidth={1.75} />
+        Add Block Row
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Bulk Semester Timetable Upload & Structured Editor (AD2) matching POST /api/admin/timetables/bulk.
+ */
+export function BulkTimetableCard({ isActionPending, runWithLock, onPublished, showToast }) {
+  const fileInputRef = useRef(null)
+  const state = useBulkTimetableState(runWithLock, onPublished, showToast)
+  const loadSample = () => {
+    state.setBlocks(SAMPLE_TIMETABLE_BLOCKS.map((b) => wrapRow({ ...b }, state.rowIdRef)))
+    state.setValidation(null)
+    state.setParseError(null)
   }
 
   return (
@@ -247,42 +305,21 @@ export function BulkTimetableCard({ isActionPending, runWithLock, onPublished, s
           CSV / JSON
         </span>
       </div>
-      <UploadDropzone
-        fileInputRef={fileInputRef}
-        onFileSelected={handleFileChange}
-        onLoadSample={() => {
-          setBlocks(SAMPLE_TIMETABLE_BLOCKS.map((b) => wrapRow({ ...b }, rowIdRef)))
-          setValidation(null)
-          setParseError(null)
-        }}
+      <UploadDropzone fileInputRef={fileInputRef} onFileSelected={state.handleFileChange} onLoadSample={loadSample} />
+      {state.parseError && <GuardrailNotice tone="destructive" title="File Error">{state.parseError}</GuardrailNotice>}
+      <BlocksEditorList
+        blocks={state.blocks}
+        onChangeRow={(i, next) => { state.setBlocks((prev) => prev.map((r, k) => (k === i ? next : r))); state.setValidation(null) }}
+        onRemoveRow={(i) => { state.setBlocks((prev) => prev.filter((_, k) => k !== i)); state.setValidation(null) }}
+        onAddRow={() => { state.setBlocks((prev) => [...prev, wrapRow(createEmptyTimetableRow(), state.rowIdRef)]); state.setValidation(null) }}
       />
-      {parseError && <GuardrailNotice tone="destructive" title="File Error">{parseError}</GuardrailNotice>}
-      <div className="flex flex-col gap-2">
-        {blocks.map((row, idx) => (
-          <TimetableRowEditor
-            key={row._rowId}
-            row={row}
-            index={idx}
-            onChange={(i, next) => { setBlocks((prev) => prev.map((r, k) => (k === i ? next : r))); setValidation(null) }}
-            onRemove={(i) => { setBlocks((prev) => prev.filter((_, k) => k !== i)); setValidation(null) }}
-          />
-        ))}
-        <button
-          type="button"
-          onClick={() => { setBlocks((prev) => [...prev, wrapRow(createEmptyTimetableRow(), rowIdRef)]); setValidation(null) }}
-          className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface font-label text-label-sm text-light-text-primary hover:bg-light-surface-subtle dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
-        >
-          <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Add Block Row
-        </button>
-      </div>
-      <ValidationResultNotice result={validation} />
+      <ValidationResultNotice result={state.validation} />
       <BulkActionButtons
-        rowCount={blocks.length}
-        isValidating={isActionPending('bulk-validate')}
-        isPublishing={isActionPending('bulk-publish')}
-        onValidate={() => void handleSubmit(true)}
-        onPublish={() => void handleSubmit(false)}
+        rowCount={state.blocks.length}
+        isBatchBusy={isActionPending('bulk-timetable')}
+        activeMode={state.activeMode}
+        onValidate={() => void state.handleSubmit(true)}
+        onPublish={() => void state.handleSubmit(false)}
       />
     </section>
   )

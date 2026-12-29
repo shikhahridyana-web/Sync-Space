@@ -32,6 +32,20 @@ function AdminIdentityCard({ user }) {
   )
 }
 
+function AppearanceCard({ onSelectTheme }) {
+  return (
+    <section className="flex flex-col gap-2.5 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
+      <div>
+        <h2 className="font-title text-title-sm">Appearance</h2>
+        <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Switch between Light and Dark interface modes
+        </p>
+      </div>
+      <ThemeSwitcher onSelectTheme={onSelectTheme} />
+    </section>
+  )
+}
+
 /**
  * Screen AD3 — Department Admin Account Settings, Theme Toggle, Guardrails & Logout.
  * Rendered inside AppShell for header/nav parity with Student (S9) and Professor (P7) settings.
@@ -44,6 +58,7 @@ export function AdminSettingsPage() {
   const navigate = useNavigate()
 
   const handleSelectTheme = (nextTheme) => {
+    // Why: Sync theme preference asynchronously without blocking instant local UI theme switching offline.
     void updatePreferences({ theme_preference: nextTheme }, { suppressToast: true })
       .then((res) => updateUserLocal(res.user))
       .catch(() => { /* Local theme remains updated via ThemeContext. */ })
@@ -57,15 +72,7 @@ export function AdminSettingsPage() {
   return (
     <div className="flex flex-col gap-3">
       <AdminIdentityCard user={user} />
-      <section className="flex flex-col gap-2.5 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
-        <div>
-          <h2 className="font-title text-title-sm">Appearance</h2>
-          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Switch between Light and Dark interface modes
-          </p>
-        </div>
-        <ThemeSwitcher onSelectTheme={handleSelectTheme} />
-      </section>
+      <AppearanceCard onSelectTheme={handleSelectTheme} />
       <DepartmentGuardrailsCard
         settings={settings}
         isActionPending={isActionPending}
