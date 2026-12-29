@@ -5,6 +5,34 @@ import { ToastViewport } from '../../components/common/ToastViewport.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { getHomeRouteForUser } from '../../utils/roleRouting.js'
 
+function GateBrandHeader() {
+  return (
+    <header className="flex items-center justify-center gap-2.5">
+      <BrandMark size="md" />
+      <span className="font-brand text-brand-wordmark tracking-tight">
+        Sync<span className="text-light-primary dark:text-dark-primary">Space</span>
+      </span>
+    </header>
+  )
+}
+
+function RestrictionNoticeCard({ banReason, banExpiry }) {
+  return (
+    <main className="rounded-lg border border-l-4 border-light-border-subtle border-l-light-accent-warm bg-light-surface p-5 text-center dark:border-dark-border-subtle dark:border-l-dark-accent-warm dark:bg-dark-surface">
+      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-light-accent-warm-subtle text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">
+        <ShieldAlert className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+      </div>
+      <h1 className="font-headline text-headline-md">Queue Access Temporarily Restricted</h1>
+      <p className="font-body text-body-sm mt-2 text-light-text-secondary dark:text-dark-text-secondary">
+        {banReason || 'Repeated missed turns or rapid queue spam triggered a fairness cooldown.'}
+      </p>
+      <p className="font-mono text-mono-code mt-3 border-t border-light-border-subtle pt-3 text-light-accent-warm-fg dark:border-dark-border-subtle dark:text-dark-accent-warm-fg">
+        {banExpiry}
+      </p>
+    </main>
+  )
+}
+
 /**
  * Lightweight A4 restriction screen showing ban reason and expiry timestamp.
  */
@@ -15,26 +43,8 @@ export function AccountRestrictedPage() {
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between gap-4 bg-light-canvas px-4 py-6 text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">
-      <header className="flex items-center justify-center gap-2.5">
-        <BrandMark size="md" />
-        <span className="font-brand text-brand-wordmark tracking-tight">
-          Sync<span className="text-light-primary dark:text-dark-primary">Space</span>
-        </span>
-      </header>
-
-      <main className="rounded-lg border border-l-4 border-light-border-subtle border-l-light-accent-warm bg-light-surface p-5 text-center dark:border-dark-border-subtle dark:border-l-dark-accent-warm dark:bg-dark-surface">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-light-accent-warm-subtle text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">
-          <ShieldAlert className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <h1 className="font-headline text-headline-md">Queue Access Temporarily Restricted</h1>
-        <p className="font-body text-body-sm mt-2 text-light-text-secondary dark:text-dark-text-secondary">
-          {user?.ban_reason || 'Repeated missed turns or rapid queue spam triggered a fairness cooldown.'}
-        </p>
-        <p className="font-mono text-mono-code mt-3 border-t border-light-border-subtle pt-3 text-light-accent-warm-fg dark:border-dark-border-subtle dark:text-dark-accent-warm-fg">
-          {banExpiry}
-        </p>
-      </main>
-
+      <GateBrandHeader />
+      <RestrictionNoticeCard banReason={user?.ban_reason} banExpiry={banExpiry} />
       <div className="flex flex-col gap-2.5">
         <button
           type="button"

@@ -66,29 +66,15 @@ export function RequireRole({ allowedRoles }) {
   // Why: Wait for GET /api/auth/me hydration before deciding redirects so page refreshes stay put.
   if (isLoading) return <SessionLoadingScreen />
 
-  // Why: Logged-out users attempting deep links are sent to /login with their origin preserved;
-  // skip the warning toast immediately after an intentional Sign Out.
+  // Why: Redirect logged-out deep links to /login; skip warning toast right after manual Sign Out.
   if (!isAuthenticated) {
-    if (isManualLogout()) {
-      return <Navigate to="/login" replace />
-    }
-    return (
-      <RedirectWithToast
-        to="/login"
-        message="Please sign in to access that page."
-        state={{ from: location.pathname }}
-      />
-    )
+    if (isManualLogout()) return <Navigate to="/login" replace />
+    return <RedirectWithToast to="/login" message="Please sign in to access that page." state={{ from: location.pathname }} />
   }
 
   // Why: Unapproved faculty must stay on /pending-approval until Dept. Admin verifies them.
   if (user.role === 'PROFESSOR' && user.approval_status !== 'APPROVED') {
-    return (
-      <RedirectWithToast
-        to="/pending-approval"
-        message="Your faculty account is awaiting Dept. Admin approval."
-      />
-    )
+    return <RedirectWithToast to="/pending-approval" message="Your faculty account is awaiting Dept. Admin approval." />
   }
 
   // Why: Block cross-role URL tampering (e.g., Student opening /admin) and return user home.
@@ -97,7 +83,6 @@ export function RequireRole({ allowedRoles }) {
       <RedirectWithToast
         to={getHomeRouteForUser(user)}
         message={`Access restricted. Redirected to your ${getRoleLabel(user.role)} dashboard.`}
-        variant="warning"
       />
     )
   }

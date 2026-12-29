@@ -132,6 +132,52 @@ function DoorQrLinkCard() {
   )
 }
 
+function getAuthSuccessMessage(mode, user) {
+  if (mode === 'login') return `Welcome back, ${user.full_name}.`
+  if (user.approval_status === 'PENDING') return 'Account created. Awaiting Dept. Admin verification.'
+  return `Welcome to SyncSpace, ${user.full_name}.`
+}
+
+function getSubmitButtonLabel(mode, isFormPending) {
+  if (isFormPending) return mode === 'login' ? 'Signing in...' : 'Creating account...'
+  return mode === 'login' ? 'Sign In' : 'Create Campus Account'
+}
+
+function AuthHeroHeader() {
+  return (
+    <section className="flex flex-col items-center gap-2 pt-1 text-center">
+      <BrandMark size="lg" />
+      <h1 className="font-display text-display-lg-mobile tracking-tight">
+        <span className="text-light-text-primary dark:text-dark-text-primary">Sync</span>
+        <span className="text-light-primary dark:text-dark-primary">Space</span>
+      </h1>
+      <p className="font-body text-body-sm max-w-[290px] text-light-text-secondary dark:text-dark-text-secondary">
+        Real-time faculty availability, smart cabin queues, and office-hour slots.
+      </p>
+    </section>
+  )
+}
+
+function AuthSubmitButton({ isSubmitting, isFormPending, mode }) {
+  return (
+    <button
+      type="submit"
+      disabled={isSubmitting}
+      className="cta-sheen inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-light-primary px-4 font-label text-label-lg text-light-on-primary transition-transform duration-150 hover:bg-light-primary-hover active:scale-[0.98] disabled:cursor-wait disabled:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:hover:bg-dark-primary-hover dark:focus-visible:ring-dark-primary"
+    >
+      {isFormPending && (
+        <Loader2
+          className="h-4 w-4 shrink-0"
+          strokeWidth={1.75}
+          style={{ animation: 'spinLinear 900ms linear infinite' }}
+          aria-hidden="true"
+        />
+      )}
+      {getSubmitButtonLabel(mode, isFormPending)}
+    </button>
+  )
+}
+
 function useAuthSubmission() {
   const { login, register, demoLogin } = useAuth()
   const { showToast } = useToast()
@@ -139,27 +185,14 @@ function useAuthSubmission() {
   const { isSubmitting, runWithLock } = useSubmitLock()
   const [activeAction, setActiveAction] = useState(null)
 
-  const completeAuth = (user, message) => {
-    showToast(message, 'success')
-    navigate(getHomeRouteForUser(user), { replace: true })
-  }
-
-  const submitForm = (mode, form) =>
+  const runAuthTask = (actionKey, task, onMessage) =>
     // Why: Shared 'auth-request' lock prevents double-taps across Submit and all Demo Login buttons.
     runWithLock('auth-request', async () => {
-      setActiveAction('form')
+      setActiveAction(actionKey)
       try {
-        const user =
-          mode === 'login'
-            ? await login({ email: form.email.trim(), password: form.password })
-            : await register(buildRegisterPayload(form))
-        const msg =
-          mode === 'login'
-            ? `Welcome back, ${user.full_name}.`
-            : user.approval_status === 'PENDING'
-              ? 'Account created. Awaiting Dept. Admin verification.'
-              : `Welcome to SyncSpace, ${user.full_name}.`
-        completeAuth(user, msg)
+        const user = await task()
+        showToast(onMessage(user), 'success')
+        navigate(getHomeRouteForUser(user), { replace: true })
       } catch {
         // Error toast is emitted centrally by ToastContext via api.js error events.
       } finally {
@@ -167,18 +200,14 @@ function useAuthSubmission() {
       }
     })
 
-  const submitDemo = (role) =>
-    runWithLock('auth-request', async () => {
-      setActiveAction(role)
-      try {
-        const user = await demoLogin(role)
-        completeAuth(user, `Signed in as ${user.full_name}.`)
-      } catch {
-        // Error toast is emitted centrally by ToastContext via api.js error events.
-      } finally {
-        setActiveAction(null)
-      }
-    })
+  const submitForm = (mode, form) =>
+    runAuthTask(
+      'form',
+      () => (mode === 'login' ? login({ email: form.email.trim(), password: form.password }) : register(buildRegisterPayload(form))),
+      (user) => getAuthSuccessMessage(mode, user),
+    )
+
+  const submitDemo = (role) => runAuthTask(role, () => demoLogin(role), (user) => `Signed in as ${user.full_name}.`)
 
   return { isSubmitting, activeAction, submitForm, submitDemo }
 }
@@ -190,30 +219,15 @@ export function SignInPage() {
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState(INITIAL_FORM)
   const { isSubmitting, activeAction, submitForm, submitDemo } = useAuthSubmission()
-
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    submitForm(mode, form)
-  }
+  const handleSubmit = (event) => { event.preventDefault(); submitForm(mode, form) }
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col overflow-x-clip bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">
       <ColdStartBanner stickyTopClass="top-0" />
       <main className="flex flex-1 flex-col gap-4 px-4 py-4 pb-10">
         <AuthTopBar />
-
-        <section className="flex flex-col items-center gap-2 pt-1 text-center">
-          <BrandMark size="lg" />
-          <h1 className="font-display text-display-lg-mobile tracking-tight">
-            <span className="text-light-text-primary dark:text-dark-text-primary">Sync</span>
-            <span className="text-light-primary dark:text-dark-primary">Space</span>
-          </h1>
-          <p className="font-body text-body-sm max-w-[290px] text-light-text-secondary dark:text-dark-text-secondary">
-            Real-time faculty availability, smart cabin queues, and office-hour slots.
-          </p>
-        </section>
-
+        <AuthHeroHeader />
         <section
           aria-label="Campus Sign-In"
           className="flex flex-col gap-3.5 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface"
@@ -221,41 +235,19 @@ export function SignInPage() {
           <AuthModeSwitch mode={mode} onChange={setMode} />
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <AuthFormFields mode={mode} form={form} updateField={updateField} />
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="cta-sheen inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-light-primary px-4 font-label text-label-lg text-light-on-primary transition-transform duration-150 hover:bg-light-primary-hover active:scale-[0.98] disabled:cursor-wait disabled:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:hover:bg-dark-primary-hover dark:focus-visible:ring-dark-primary"
-            >
-              {activeAction === 'form' && (
-                <Loader2
-                  className="h-4 w-4 shrink-0"
-                  strokeWidth={1.75}
-                  style={{ animation: 'spinLinear 900ms linear infinite' }}
-                  aria-hidden="true"
-                />
-              )}
-              {activeAction === 'form'
-                ? mode === 'login'
-                  ? 'Signing in...'
-                  : 'Creating account...'
-                : mode === 'login'
-                  ? 'Sign In'
-                  : 'Create Campus Account'}
-            </button>
+            <AuthSubmitButton isSubmitting={isSubmitting} isFormPending={activeAction === 'form'} mode={mode} />
           </form>
           {mode === 'login' && (
-            <p className="font-mono text-mono-code text-center text-light-text-muted dark:text-dark-text-muted">
+            <p className="font-mono text-mono-code text-center text-light-text-secondary dark:text-dark-text-secondary">
               Mock emails: student@ · prof@ · admin@syncspace.demo
             </p>
           )}
         </section>
-
         <DemoLoginPanel
           isSubmitting={isSubmitting}
           activeDemoRole={activeAction !== 'form' ? activeAction : null}
           onDemoLogin={submitDemo}
         />
-
         <DoorQrLinkCard />
       </main>
       <ToastViewport />

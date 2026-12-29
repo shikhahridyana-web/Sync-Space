@@ -39,6 +39,55 @@ function PublicCabinHeader() {
   )
 }
 
+function CabinStatusCard({ cabin }) {
+  const badgeClass = STATUS_BADGE_MAP[cabin.live_status] || STATUS_BADGE_MAP.OFFLINE
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="font-headline text-headline-md truncate">{cabin.full_name}</h1>
+          <p className="font-mono text-mono-code mt-0.5 text-light-text-secondary dark:text-dark-text-secondary">
+            {cabin.cabin_number}
+          </p>
+          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+            {cabin.department}
+          </p>
+        </div>
+        <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 font-label text-label-sm ${badgeClass}`}>
+          {cabin.live_status}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
+        <div>
+          <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">Waiting</p>
+          <p className="font-mono text-headline-md tabular-nums">{cabin.waiting_count}</p>
+        </div>
+        <div>
+          <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">Est. Wait</p>
+          <p className="font-mono text-headline-md tabular-nums">{cabin.estimated_wait_mins}m</p>
+        </div>
+      </div>
+      <p className="font-body text-body-sm border-t border-light-border-subtle pt-3 text-light-text-secondary dark:border-dark-border-subtle dark:text-dark-text-secondary">
+        {cabin.privacy_note}
+      </p>
+    </section>
+  )
+}
+
+function CabinFallbackCard({ message }) {
+  return (
+    <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 text-center dark:border-dark-border-subtle dark:bg-dark-surface">
+      <p className="font-title text-title-sm">{message}</p>
+    </section>
+  )
+}
+
+function renderCabinBody(cabin, errorMsg) {
+  if (errorMsg) return <CabinFallbackCard message={errorMsg} />
+  if (!cabin) return <CabinFallbackCard message="Loading public cabin status..." />
+  return <CabinStatusCard cabin={cabin} />
+}
+
 /**
  * Unauthenticated zero-install public Cabin Door QR route (/cabin/:profId).
  * Displays only safe public availability with zero student names, roll numbers, or emails.
@@ -53,66 +102,17 @@ export function CabinDoorQrPage() {
     setErrorMsg(null)
     // Why: Public QR bypasses AuthContext guards so visitors can check cabin status without signing in.
     getPublicCabin(profId, { suppressToast: true })
-      .then((data) => {
-        if (active) setCabin(data)
-      })
-      .catch((err) => {
-        if (active) setErrorMsg(err.message || 'Cabin page not found.')
-      })
-    return () => {
-      active = false
-    }
+      .then((data) => { if (active) setCabin(data) })
+      .catch((err) => { if (active) setErrorMsg(err.message || 'Cabin page not found.') })
+    return () => { active = false }
   }, [profId])
-
-  const badgeClass = STATUS_BADGE_MAP[cabin?.live_status] || STATUS_BADGE_MAP.OFFLINE
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col overflow-x-clip bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary">
       <PublicCabinHeader />
       <ColdStartBanner stickyTopClass="top-14" />
       <main className="flex flex-1 flex-col gap-3 px-4 py-4 pb-10">
-        {errorMsg ? (
-          <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 text-center dark:border-dark-border-subtle dark:bg-dark-surface">
-            <p className="font-title text-title-sm">{errorMsg}</p>
-          </section>
-        ) : !cabin ? (
-          <section className="rounded-lg border border-light-border-subtle bg-light-surface p-4 text-center dark:border-dark-border-subtle dark:bg-dark-surface">
-            <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
-              Loading public cabin status...
-            </p>
-          </section>
-        ) : (
-          <section className="flex flex-col gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h1 className="font-headline text-headline-md truncate">{cabin.full_name}</h1>
-                <p className="font-mono text-mono-code mt-0.5 text-light-text-secondary dark:text-dark-text-secondary">
-                  {cabin.cabin_number}
-                </p>
-                <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
-                  {cabin.department}
-                </p>
-              </div>
-              <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 font-label text-label-sm ${badgeClass}`}>
-                {cabin.live_status}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
-              <div>
-                <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">Waiting</p>
-                <p className="font-mono text-headline-md tabular-nums">{cabin.waiting_count}</p>
-              </div>
-              <div>
-                <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">Est. Wait</p>
-                <p className="font-mono text-headline-md tabular-nums">{cabin.estimated_wait_mins}m</p>
-              </div>
-            </div>
-            <p className="font-body text-body-sm border-t border-light-border-subtle pt-3 text-light-text-secondary dark:border-dark-border-subtle dark:text-dark-text-secondary">
-              {cabin.privacy_note}
-            </p>
-          </section>
-        )}
-
+        {renderCabinBody(cabin, errorMsg)}
         <Link
           to="/login"
           className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-light-primary px-4 font-label text-label-lg text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"

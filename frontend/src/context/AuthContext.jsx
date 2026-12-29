@@ -27,6 +27,18 @@ function clearLocalSession(setUser, setToken, setUnreadNotifications) {
   setUnreadNotifications(0)
 }
 
+async function syncUnreadCountForSession(expectedToken, setUnreadNotifications) {
+  try {
+    const data = await getMe({ suppressToast: true })
+    // Why: Ignore stale unread counts if the user signed out or switched accounts mid-flight.
+    if (getStoredToken() === expectedToken) {
+      setUnreadNotifications(Number(data.unread_notifications || 0))
+    }
+  } catch {
+    // Keep existing badge count if background unread-count hydration fails.
+  }
+}
+
 function useSessionHydration({ setUser, setToken, setUnreadNotifications, setIsLoading, showToast }) {
   useEffect(() => {
     const existingToken = getStoredToken()
@@ -72,6 +84,39 @@ function useUnauthorizedListener(userRef, onExpire) {
   }, [userRef, onExpire])
 }
 
+function useAuthActions({ setUser, setToken, setUnreadNotifications, showToast, manualLogoutRef }) {
+  const establishSession = useCallback(
+    async (requestPromise) => {
+      manualLogoutRef.current = false
+      const data = await requestPromise
+      const nextUser = persistSession(data, setUser, setToken)
+      // Why: Login/register/demo-login payloads omit unread_notifications, so sync via /api/auth/me immediately.
+      void syncUnreadCountForSession(data.access_token, setUnreadNotifications)
+      return nextUser
+    },
+    [setUser, setToken, setUnreadNotifications, manualLogoutRef],
+  )
+
+  const login = useCallback((credentials) => establishSession(loginRequest(credentials)), [establishSession])
+  const register = useCallback((payload) => establishSession(registerRequest(payload)), [establishSession])
+  const demoLogin = useCallback((role) => establishSession(demoLoginRequest(role)), [establishSession])
+
+  const refreshUser = useCallback(async () => {
+    const data = await getMe({ suppressToast: true })
+    setUser(data.user)
+    setUnreadNotifications(Number(data.unread_notifications || 0))
+    return data.user
+  }, [setUser, setUnreadNotifications])
+
+  const logout = useCallback(() => {
+    manualLogoutRef.current = true
+    clearLocalSession(setUser, setToken, setUnreadNotifications)
+    showToast('Signed out of SyncSpace.', 'info')
+  }, [setUser, setToken, setUnreadNotifications, showToast, manualLogoutRef])
+
+  return { login, register, demoLogin, refreshUser, logout }
+}
+
 export function AuthProvider({ children }) {
   const { showToast } = useToast()
   const [user, setUser] = useState(null)
@@ -79,8 +124,7 @@ export function AuthProvider({ children }) {
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()))
   const userRef = useRef(user)
-  // Why: Distinguishes an intentional Sign Out from an unauthenticated deep link so RequireRole
-  // redirects silently to /login instead of stacking a second "Please sign in" toast.
+  // Why: Distinguishes intentional Sign Out from unauthenticated deep links to avoid stacked toasts.
   const manualLogoutRef = useRef(false)
   userRef.current = user
 
@@ -93,57 +137,15 @@ export function AuthProvider({ children }) {
   useSessionHydration({ setUser, setToken, setUnreadNotifications, setIsLoading, showToast })
   useUnauthorizedListener(userRef, handleSessionExpired)
 
-  const login = useCallback(async (credentials) => {
-    manualLogoutRef.current = false
-    const data = await loginRequest(credentials)
-    return persistSession(data, setUser, setToken)
-  }, [])
-
-  const register = useCallback(async (payload) => {
-    manualLogoutRef.current = false
-    const data = await registerRequest(payload)
-    return persistSession(data, setUser, setToken)
-  }, [])
-
-  const demoLogin = useCallback(async (role) => {
-    manualLogoutRef.current = false
-    const data = await demoLoginRequest(role)
-    return persistSession(data, setUser, setToken)
-  }, [])
-
-  const refreshUser = useCallback(async () => {
-    const data = await getMe({ suppressToast: true })
-    setUser(data.user)
-    setUnreadNotifications(Number(data.unread_notifications || 0))
-    return data.user
-  }, [])
-
-  const logout = useCallback(() => {
-    manualLogoutRef.current = true
-    clearLocalSession(setUser, setToken, setUnreadNotifications)
-    showToast('Signed out of SyncSpace.', 'info')
-  }, [showToast])
-
+  const actions = useAuthActions({ setUser, setToken, setUnreadNotifications, showToast, manualLogoutRef })
   const isManualLogout = useCallback(() => manualLogoutRef.current, [])
-  const clearManualLogout = useCallback(() => {
-    manualLogoutRef.current = false
-  }, [])
+  const clearManualLogout = useCallback(() => { manualLogoutRef.current = false }, [])
 
   const value = {
-    user,
-    token,
-    unreadNotifications,
+    user, token, unreadNotifications, isLoading,
     isAuthenticated: Boolean(user && token),
-    isLoading,
-    login,
-    register,
-    demoLogin,
-    refreshUser,
-    logout,
-    isManualLogout,
-    clearManualLogout,
+    ...actions, isManualLogout, clearManualLogout,
   }
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

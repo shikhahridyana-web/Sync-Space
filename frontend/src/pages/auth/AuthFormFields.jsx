@@ -104,11 +104,74 @@ function RegisterRoleSwitch({ role, onChange }) {
   )
 }
 
+function FacultyExtraFields({ form, updateField }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      <TextField
+        id="auth-designation"
+        label="Designation"
+        value={form.designation}
+        onChange={(val) => updateField('designation', val)}
+        placeholder="Assistant Prof."
+        autoComplete="organization-title"
+        required={false}
+      />
+      <TextField
+        id="auth-cabin"
+        label="Cabin Code"
+        value={form.cabin_number}
+        onChange={(val) => updateField('cabin_number', val)}
+        placeholder="AB1-312"
+        autoComplete="off"
+        required={false}
+      />
+    </div>
+  )
+}
+
+function RegisterExtraFields({ form, updateField }) {
+  const isProf = form.role === 'PROFESSOR'
+  return (
+    <>
+      <TextField
+        id="auth-department"
+        label="Department"
+        value={form.department}
+        onChange={(val) => updateField('department', val)}
+        placeholder="Computer Science & Engineering"
+        autoComplete="organization"
+      />
+      <TextField
+        id="auth-roll-faculty-id"
+        label={isProf ? 'Faculty ID' : 'Roll Number'}
+        value={form.roll_or_faculty_id}
+        onChange={(val) => updateField('roll_or_faculty_id', val)}
+        placeholder={isProf ? 'FAC-CSE-104' : '25CS1042'}
+        autoComplete="off"
+      />
+      {isProf ? (
+        <FacultyExtraFields form={form} updateField={updateField} />
+      ) : (
+        <TextField
+          id="auth-academic-year"
+          label="Academic Year"
+          value={form.academic_year}
+          onChange={(val) => updateField('academic_year', val)}
+          placeholder="2nd Year"
+          autoComplete="off"
+          required={false}
+        />
+      )}
+    </>
+  )
+}
+
 /**
  * Controlled Sign-In and Register fields matching docs/API_SPEC.md snake_case keys verbatim.
  */
 export function AuthFormFields({ mode, form, updateField }) {
   const isRegister = mode === 'register'
+  const emailPlaceholder = isRegister && form.role === 'PROFESSOR' ? 'prof@syncspace.demo' : 'student@syncspace.demo'
 
   return (
     <div className="flex flex-col gap-3">
@@ -125,17 +188,15 @@ export function AuthFormFields({ mode, form, updateField }) {
           />
         </>
       )}
-
       <TextField
         id="auth-email"
         label="Campus Email"
         type="email"
         value={form.email}
         onChange={(val) => updateField('email', val)}
-        placeholder={isRegister && form.role === 'PROFESSOR' ? 'prof@syncspace.demo' : 'student@syncspace.demo'}
+        placeholder={emailPlaceholder}
         autoComplete="email"
       />
-
       <PasswordField
         id="auth-password"
         label="Password"
@@ -144,59 +205,7 @@ export function AuthFormFields({ mode, form, updateField }) {
         placeholder={isRegister ? 'Create a password' : 'Enter password'}
         autoComplete={isRegister ? 'new-password' : 'current-password'}
       />
-
-      {isRegister && (
-        <>
-          <TextField
-            id="auth-department"
-            label="Department"
-            value={form.department}
-            onChange={(val) => updateField('department', val)}
-            placeholder="Computer Science & Engineering"
-            autoComplete="organization"
-          />
-          <TextField
-            id="auth-roll-faculty-id"
-            label={form.role === 'PROFESSOR' ? 'Faculty ID' : 'Roll Number'}
-            value={form.roll_or_faculty_id}
-            onChange={(val) => updateField('roll_or_faculty_id', val)}
-            placeholder={form.role === 'PROFESSOR' ? 'FAC-CSE-104' : '25CS1042'}
-            autoComplete="off"
-          />
-          {form.role === 'STUDENT' ? (
-            <TextField
-              id="auth-academic-year"
-              label="Academic Year"
-              value={form.academic_year}
-              onChange={(val) => updateField('academic_year', val)}
-              placeholder="2nd Year"
-              autoComplete="off"
-              required={false}
-            />
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <TextField
-                id="auth-designation"
-                label="Designation"
-                value={form.designation}
-                onChange={(val) => updateField('designation', val)}
-                placeholder="Assistant Prof."
-                autoComplete="organization-title"
-                required={false}
-              />
-              <TextField
-                id="auth-cabin"
-                label="Cabin Code"
-                value={form.cabin_number}
-                onChange={(val) => updateField('cabin_number', val)}
-                placeholder="AB1-312"
-                autoComplete="off"
-                required={false}
-              />
-            </div>
-          )}
-        </>
-      )}
+      {isRegister && <RegisterExtraFields form={form} updateField={updateField} />}
     </div>
   )
 }

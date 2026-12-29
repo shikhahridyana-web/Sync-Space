@@ -14,12 +14,29 @@ const NAV_ICONS = {
 }
 
 function resolveActiveTabIndex(tabs, pathname) {
+  // Why: Fall back to tab 0 so nested sub-routes never break the wave crest track transform.
   const matchIdx = tabs.findIndex((tab) =>
     tab.end
       ? pathname === tab.path
       : pathname === tab.path || pathname.startsWith(`${tab.path}/`),
   )
   return matchIdx >= 0 ? matchIdx : 0
+}
+
+function useWaveSwell(activeIndex) {
+  const previousIndexRef = useRef(activeIndex)
+  const [isSwelling, setIsSwelling] = useState(false)
+
+  useEffect(() => {
+    if (previousIndexRef.current === activeIndex) return undefined
+    previousIndexRef.current = activeIndex
+    // Why: Trigger the Stitch ocean-wave swell animation only on actual tab changes, never initial mount.
+    setIsSwelling(true)
+    const timerId = window.setTimeout(() => setIsSwelling(false), 440)
+    return () => window.clearTimeout(timerId)
+  }, [activeIndex])
+
+  return isSwelling
 }
 
 function WaveCrestIndicator({ roleConfig, activeIndex, tabCount, isSwelling }) {
@@ -88,17 +105,7 @@ export function BottomNavBar() {
   const navigate = useNavigate()
   const roleConfig = getRoleConfig(user?.role)
   const activeIndex = resolveActiveTabIndex(roleConfig.tabs, pathname)
-  const previousIndexRef = useRef(activeIndex)
-  const [isSwelling, setIsSwelling] = useState(false)
-
-  useEffect(() => {
-    if (previousIndexRef.current === activeIndex) return undefined
-    previousIndexRef.current = activeIndex
-    setIsSwelling(true)
-    const timerId = window.setTimeout(() => setIsSwelling(false), 440)
-    return () => window.clearTimeout(timerId)
-  }, [activeIndex])
-
+  const isSwelling = useWaveSwell(activeIndex)
   const gridColsClass = roleConfig.tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-4'
 
   return (

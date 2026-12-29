@@ -52,10 +52,10 @@ function DemoLoginButton({ item, disabled, isPending, onSelect }) {
           <p className="font-label text-label-lg truncate font-semibold leading-tight">
             {isPending ? `Opening ${item.label}...` : item.label}
           </p>
-          <p className="font-mono text-mono-code truncate opacity-85">{item.meta}</p>
+          <p className="font-mono text-mono-code truncate">{item.meta}</p>
         </div>
       </div>
-      <span className="font-label text-label-sm shrink-0 whitespace-nowrap opacity-85">
+      <span className="font-label text-label-sm shrink-0 whitespace-nowrap">
         1-Tap →
       </span>
     </button>
