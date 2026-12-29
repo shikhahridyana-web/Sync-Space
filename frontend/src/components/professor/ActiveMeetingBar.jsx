@@ -24,60 +24,79 @@ function MeetingBarAlertIcons({ zombieActive, collisionActive }) {
   )
 }
 
-/**
- * Persistent top bar across all /professor/* routes whenever a meeting is IN_MEETING.
- * Uses server-UTC offset for elapsed time so device clock drift never skews duration.
- */
-export function ActiveMeetingBar({ stickyTopClass = 'top-[84px]' }) {
-  const { active_meeting: meeting, zombieNudgeActive, classCollisionWarning, refreshAll } =
-    useProfessorSync()
+function useQuickEndMeeting(meeting, refreshAll) {
   const { showToast } = useToast()
   const { isActionPending, runWithLock } = useSubmitLock()
-  const navigate = useNavigate()
-  const { formatted } = useServerElapsed(meeting?.meeting_started_at)
+  const ending = meeting ? isActionPending(`end-bar-${meeting.id}`) : false
 
-  if (!meeting) return null
-  const ending = isActionPending(`end-bar-${meeting.id}`)
-
-  const handleQuickEnd = async (event) => {
-    event.stopPropagation()
+  const handleQuickEnd = async () => {
+    if (!meeting) return
+    // Why: Double-tap lock prevents duplicate end-meeting calls and always re-syncs context in finally.
     await runWithLock(`end-bar-${meeting.id}`, async () => {
       try {
         await endMeeting(meeting.id, false)
         showToast(`Ended meeting with ${meeting.student_name}.`, 'success')
+      } catch { /* Error toast handled centrally in api.js */ } finally {
         await refreshAll()
-      } catch { /* Error toast handled centrally in api.js */ }
+      }
     })
   }
+
+  return { ending, handleQuickEnd }
+}
+
+function MeetingBarTimerButton({ formatted, studentName, zombieActive, collisionActive, onClick }) {
+  return (
+    /* Why: Dedicated left button avoids clickable divs or nested interactive controls beside End Meeting. */
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left transition-colors hover:bg-white/10"
+    >
+      <Clock className="h-4 w-4 shrink-0 text-[#2FD0C2]" strokeWidth={1.8} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-mono-code shrink-0 tabular-nums text-[#2FD0C2]">{formatted}</span>
+          <MeetingBarAlertIcons zombieActive={zombieActive} collisionActive={collisionActive} />
+        </div>
+        <p className="font-label text-label-sm truncate text-white/95">{studentName}</p>
+      </div>
+    </button>
+  )
+}
+
+/**
+ * Persistent top bar across all /professor/* routes whenever a meeting is IN_MEETING.
+ */
+export function ActiveMeetingBar({ stickyTopClass = 'top-[84px]' }) {
+  const { active_meeting: meeting, zombieNudgeActive, classCollisionWarning, refreshAll } =
+    useProfessorSync()
+  const navigate = useNavigate()
+  // Why: Drive elapsed duration from server-UTC offset so lagging phone clocks never skew active timers.
+  const { formatted } = useServerElapsed(meeting?.meeting_started_at)
+  const { ending, handleQuickEnd } = useQuickEndMeeting(meeting, refreshAll)
+
+  if (!meeting) return null
 
   return (
     <div
       role="region"
       aria-label="Active meeting timer"
-      onClick={() => navigate('/professor/meeting')}
-      className={`sticky ${stickyTopClass} z-30 flex min-h-[50px] cursor-pointer items-center justify-between gap-2 border-b border-white/15 px-3 py-2 text-white`}
+      className={`sticky ${stickyTopClass} z-30 flex min-h-[52px] items-center justify-between gap-2 border-b border-white/15 px-3 py-1.5 text-white`}
       style={{ background: 'linear-gradient(135deg, #082428 0%, #0D3237 100%)' }}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <Clock className="h-4 w-4 shrink-0 text-[#2FD0C2]" strokeWidth={1.8} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-mono-code shrink-0 tabular-nums text-[#2FD0C2]">
-              {formatted}
-            </span>
-            <MeetingBarAlertIcons
-              zombieActive={zombieNudgeActive}
-              collisionActive={Boolean(classCollisionWarning)}
-            />
-          </div>
-          <p className="font-label text-label-sm truncate text-white/95">{meeting.student_name}</p>
-        </div>
-      </div>
+      <MeetingBarTimerButton
+        formatted={formatted}
+        studentName={meeting.student_name}
+        zombieActive={zombieNudgeActive}
+        collisionActive={Boolean(classCollisionWarning)}
+        onClick={() => navigate('/professor/meeting')}
+      />
       <button
         type="button"
         disabled={ending}
         onClick={handleQuickEnd}
-        className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-[#F27B57]/70 bg-[#F27B57]/20 px-3 font-label text-label-sm font-semibold text-[#FFCCBD] transition-colors hover:bg-[#F27B57]/30 disabled:opacity-60"
+        className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-[#F27B57]/70 bg-[#F27B57]/20 px-3 font-label text-label-sm font-semibold text-[#FFCCBD] transition-colors hover:bg-[#F27B57]/30 disabled:opacity-60"
       >
         {ending ? 'Ending...' : 'End Meeting'}
       </button>

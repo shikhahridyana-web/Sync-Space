@@ -48,9 +48,37 @@ function useProfessorSnapshot(profId, enabled) {
   return { queueData, scheduleBlocks, todayDayOfWeek, isInitialLoaded, polling }
 }
 
+function useProfessorNudgeState(queueData, scheduleBlocks, todayDayOfWeek) {
+  const [dismissedZombieMeetingId, setDismissedZombieMeetingId] = useState(null)
+  const [dismissedCollisionKey, setDismissedCollisionKey] = useState(null)
+
+  const activeMeetingId = queueData.active_meeting?.id || null
+  // Why: Scope zombie and pre-class dismissals to the active meeting ID / class key so new sessions trigger fresh nudges.
+  const zombieNudgeActive = Boolean(
+    queueData.zombie_nudge_active && activeMeetingId && dismissedZombieMeetingId !== activeMeetingId,
+  )
+  const rawCollision = findImminentClassWarning(
+    scheduleBlocks,
+    todayDayOfWeek,
+    getServerNowMs(),
+    queueData.class_collision_warning,
+  )
+  const collisionKey = rawCollision
+    ? `${rawCollision.title}-${rawCollision.start_time || rawCollision.starts_at_utc}`
+    : null
+  const classCollisionWarning =
+    rawCollision && dismissedCollisionKey !== collisionKey ? rawCollision : null
+
+  return {
+    zombieNudgeActive,
+    classCollisionWarning,
+    dismissZombieNudge: () => setDismissedZombieMeetingId(activeMeetingId),
+    dismissCollisionWarning: () => setDismissedCollisionKey(collisionKey),
+  }
+}
+
 /**
  * Single 5s polling owner and modal host across all /professor/* routes.
- * Keeps live queue state, corridor reconnect re-sync, zombie nudges, and pre-class warnings synced.
  */
 export function ProfessorSyncProvider({ children }) {
   const { user, isAuthenticated } = useAuth()
@@ -59,36 +87,16 @@ export function ProfessorSyncProvider({ children }) {
 
   const [overrideModalOpen, setOverrideModalOpen] = useState(false)
   const [walkInModalOpen, setWalkInModalOpen] = useState(false)
-  const [dismissedZombieMeetingId, setDismissedZombieMeetingId] = useState(null)
-  const [dismissedCollisionKey, setDismissedCollisionKey] = useState(null)
-
   const { queueData, scheduleBlocks, todayDayOfWeek, isInitialLoaded, polling } =
     useProfessorSnapshot(user?.id, isApprovedProf)
-
-  const activeMeetingId = queueData.active_meeting?.id || null
-  const zombieNudgeActive = Boolean(
-    queueData.zombie_nudge_active && activeMeetingId && dismissedZombieMeetingId !== activeMeetingId,
-  )
-
-  const rawCollision = findImminentClassWarning(
-    scheduleBlocks,
-    todayDayOfWeek,
-    getServerNowMs(),
-    queueData.class_collision_warning,
-  )
-  const collisionKey = rawCollision ? `${rawCollision.title}-${rawCollision.start_time || rawCollision.starts_at_utc}` : null
-  const classCollisionWarning =
-    rawCollision && dismissedCollisionKey !== collisionKey ? rawCollision : null
+  const nudgeState = useProfessorNudgeState(queueData, scheduleBlocks, todayDayOfWeek)
 
   const value = {
     ...queueData,
     scheduleBlocks,
     todayDayOfWeek,
     isInitialLoaded,
-    zombieNudgeActive,
-    classCollisionWarning,
-    dismissZombieNudge: () => setDismissedZombieMeetingId(activeMeetingId),
-    dismissCollisionWarning: () => setDismissedCollisionKey(collisionKey),
+    ...nudgeState,
     isOnline: polling.isOnline,
     isSyncing: polling.isSyncing,
     justReconnected: polling.justReconnected,

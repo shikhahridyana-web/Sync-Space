@@ -998,9 +998,12 @@ function handlePresenceCheckIn(body, authToken) {
   const resolvedFlags = meta.unresolved_empty_flags
   meta.unresolved_empty_flags = 0
   if (body?.action === 'SET_AWAY') {
+    // Why: Mark status_source as MANUAL_OVERRIDE and mirror status_subtitle so P1 renders the countdown and Clear button.
     meta.live_status = 'BUSY'
+    meta.status_source = 'MANUAL_OVERRIDE'
     meta.override_expires_at = addMinutesIso(30)
     meta.override_reason = 'Temporarily away from cabin'
+    meta.status_subtitle = meta.override_reason
   }
   return okResponse(200, {
     professor: serializeFacultyCard(auth.user, auth.user),

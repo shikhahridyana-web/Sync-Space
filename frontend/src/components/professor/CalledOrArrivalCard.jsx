@@ -65,42 +65,9 @@ function ActiveCallActionButtons({ entry, busy, onStart, onNoShow }) {
   )
 }
 
-/**
- * Displays the active CALLED (accept_expires_at), ON_THE_WAY (arrival_expires_at),
- * or UNREACHABLE student card in P3 Queue Monitor.
- */
-export function CalledOrArrivalCard({
-  entry,
-  acceptWindowSec = 120,
-  arrivalWindowSec = 240,
-  busy = false,
-  onStartMeeting,
-  onMarkNoShow,
-  onSkipUnreachable,
-}) {
-  if (!entry) return null
-  if (entry.status === 'CALLED' && entry.is_student_reachable === false) {
-    return (
-      <UnreachableCard
-        entry={entry}
-        busy={busy}
-        onSkip={() => onSkipUnreachable(entry)}
-        onRemove={() => onMarkNoShow(entry)}
-      />
-    )
-  }
-
-  const isOnTheWay = entry.status === 'ON_THE_WAY'
-  const targetIso = isOnTheWay ? entry.arrival_expires_at : entry.accept_expires_at
-  const totalSec = isOnTheWay ? arrivalWindowSec : acceptWindowSec
-  const timerLabel = isOnTheWay
-    ? 'Walk-over arrival window'
-    : entry.is_walkin
-      ? 'Walk-in called to cabin'
-      : 'Awaiting student acceptance'
-
+function CalledCardIdentity({ entry }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-l-4 border-light-border-subtle border-l-light-primary bg-light-surface p-4 dark:border-dark-border-subtle dark:border-l-dark-primary dark:bg-dark-surface">
+    <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
@@ -120,12 +87,56 @@ export function CalledOrArrivalCard({
           </span>
         )}
       </div>
-      <ServerCountdown
-        targetIso={targetIso}
-        totalDurationSec={totalSec}
-        label={timerLabel}
-        tone={isOnTheWay ? 'primary' : 'warm'}
+    </>
+  )
+}
+
+function getCallTimerProps(entry, acceptWindowSec, arrivalWindowSec) {
+  const isOnTheWay = entry.status === 'ON_THE_WAY'
+  const timerLabel = isOnTheWay
+    ? 'Walk-over arrival window'
+    : entry.is_walkin
+      ? 'Walk-in called to cabin'
+      : 'Awaiting student acceptance'
+  return {
+    targetIso: isOnTheWay ? entry.arrival_expires_at : entry.accept_expires_at,
+    totalDurationSec: isOnTheWay ? arrivalWindowSec : acceptWindowSec,
+    label: timerLabel,
+    tone: isOnTheWay ? 'primary' : 'warm',
+  }
+}
+
+/**
+ * Displays the active CALLED (accept_expires_at), ON_THE_WAY (arrival_expires_at),
+ * or UNREACHABLE student card in P3 Queue Monitor.
+ */
+export function CalledOrArrivalCard({
+  entry,
+  acceptWindowSec = 120,
+  arrivalWindowSec = 240,
+  busy = false,
+  onStartMeeting,
+  onMarkNoShow,
+  onSkipUnreachable,
+}) {
+  if (!entry) return null
+  // Why: Unreachable fallback lets faculty skip dead-push phones immediately instead of waiting out the full 2m timer.
+  if (entry.status === 'CALLED' && entry.is_student_reachable === false) {
+    return (
+      <UnreachableCard
+        entry={entry}
+        busy={busy}
+        onSkip={() => onSkipUnreachable(entry)}
+        onRemove={() => onMarkNoShow(entry)}
       />
+    )
+  }
+
+  const timerProps = getCallTimerProps(entry, acceptWindowSec, arrivalWindowSec)
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-l-4 border-light-border-subtle border-l-light-primary bg-light-surface p-4 dark:border-dark-border-subtle dark:border-l-dark-primary dark:bg-dark-surface">
+      <CalledCardIdentity entry={entry} />
+      <ServerCountdown {...timerProps} />
       <ActiveCallActionButtons
         entry={entry}
         busy={busy}

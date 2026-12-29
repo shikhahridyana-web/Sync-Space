@@ -45,6 +45,24 @@ function StatusGrid({ selectedStatus, onSelect }) {
   )
 }
 
+function CustomExpiryInput({ value, onChange }) {
+  return (
+    <label htmlFor="override-custom-expiry" className="flex flex-col gap-1">
+      <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+        Custom expiry (must be in the future)
+      </span>
+      <input
+        id="override-custom-expiry"
+        name="custom_expires_at"
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-[44px] w-full rounded-md border border-light-border-subtle bg-light-surface px-3 font-mono text-body-sm text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle"
+      />
+    </label>
+  )
+}
+
 function ExpiryRuleGrid({ selectedExpiry, customValue, onSelectExpiry, onCustomChange }) {
   return (
     <div className="flex flex-col gap-2">
@@ -77,21 +95,44 @@ function ExpiryRuleGrid({ selectedExpiry, customValue, onSelectExpiry, onCustomC
           )
         })}
       </div>
-      {selectedExpiry === 'CUSTOM' && (
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Custom expiry (must be in the future)
-          </span>
-          <input
-            type="datetime-local"
-            value={customValue}
-            onChange={(event) => onCustomChange(event.target.value)}
-            className="min-h-[44px] w-full rounded-md border border-light-border-subtle bg-light-surface px-3 font-mono text-body-sm text-light-text-primary focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle"
-          />
-        </label>
-      )}
+      {selectedExpiry === 'CUSTOM' && <CustomExpiryInput value={customValue} onChange={onCustomChange} />}
     </div>
   )
+}
+
+function OverrideReasonInput({ value, onChange }) {
+  return (
+    <label htmlFor="override-reason" className="flex flex-col gap-1">
+      <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+        Short reason (optional)
+      </span>
+      <input
+        id="override-reason"
+        name="reason"
+        type="text"
+        maxLength={120}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="e.g., Urgent department phone call"
+        className="min-h-[44px] w-full rounded-md border border-light-border-subtle bg-light-surface px-3 font-body text-body-md text-light-text-primary placeholder:text-light-text-muted focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:placeholder:text-dark-text-muted dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle"
+      />
+    </label>
+  )
+}
+
+function PendingCallImpactNotice({ visible, status, studentName }) {
+  if (!visible) return null
+  return (
+    <GuardrailNotice tone="warning" title="Pending call-in impact">
+      Switching to <strong>{status.replace('_', ' ')}</strong> will cancel{' '}
+      <strong>{studentName}</strong>&apos;s active call-in and notify them immediately.
+    </GuardrailNotice>
+  )
+}
+
+function getOverrideCtaLabel(canApply, status, expiryRule) {
+  if (!canApply) return 'Select an Expiry Rule to Apply'
+  return `Apply ${status.replace('_', ' ')} · ${getOverrideExpiryLabel(expiryRule)}`
 }
 
 function buildOverridePayload(status, expiryRule, reason, customValue) {
@@ -130,40 +171,24 @@ function OverrideActionButtons({ canApply, isPending, isManualActive, ctaLabel, 
   )
 }
 
-/**
- * Shared form for P2 Manual Status Override page and 1-tap override bottom sheet.
- */
-export function OverrideForm({ onSuccess = null, initialStatus = 'BUSY' }) {
-  const { professor, calledOrOnTheWay, refreshAll } = useProfessorSync()
+function useOverrideFormActions({ status, expiryRule, reason, customValue, canApply, onSuccess, refreshAll }) {
   const { showToast } = useToast()
   const { isActionPending, runWithLock } = useSubmitLock()
-
-  const [status, setStatus] = useState(initialStatus)
-  const [expiryRule, setExpiryRule] = useState('')
-  const [customValue, setCustomValue] = useState('')
-  const [reason, setReason] = useState('')
-
-  // Why: Enforce mandatory expiry_rule selection (and future custom timestamp) so status cannot stick forever.
-  const isCustomValid = expiryRule !== 'CUSTOM' || Boolean(parseCustomExpiryToUtcIso(customValue, getServerNowMs()))
-  const canApply = Boolean(status && expiryRule && isCustomValid)
-  const cancelsPendingCall =
-    calledOrOnTheWay?.status === 'CALLED' && ['BUSY', 'AWAY', 'ON_LEAVE'].includes(status)
   const pending = isActionPending('apply-override') || isActionPending('clear-override')
-  const ctaLabel = canApply
-    ? `Apply ${status.replace('_', ' ')} · ${getOverrideExpiryLabel(expiryRule)}`
-    : 'Select an Expiry Rule to Apply'
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (!canApply) return
+    // Why: Double-tap lock prevents duplicate override submissions on slow corridor Wi-Fi.
     await runWithLock('apply-override', async () => {
       try {
         const res = await applyOverride(buildOverridePayload(status, expiryRule, reason, customValue))
         const note = res.cancelled_call_count > 0 ? ` (${res.cancelled_call_count} call-in cancelled)` : ''
         showToast(`Manual override applied${note}.`, 'success')
-        await refreshAll()
         if (onSuccess) onSuccess(res)
-      } catch { /* Error toast handled centrally in api.js */ }
+      } catch { /* Error toast handled centrally in api.js */ } finally {
+        await refreshAll()
+      }
     })
   }
 
@@ -172,45 +197,49 @@ export function OverrideForm({ onSuccess = null, initialStatus = 'BUSY' }) {
       try {
         await clearOverride()
         showToast('Restored automatic timetable status.', 'info')
-        await refreshAll()
         if (onSuccess) onSuccess(null)
-      } catch { /* Error toast handled centrally in api.js */ }
+      } catch { /* Error toast handled centrally in api.js */ } finally {
+        await refreshAll()
+      }
     })
   }
 
+  return { pending, handleSubmit, handleClear }
+}
+
+/**
+ * Shared form for P2 Manual Status Override page and 1-tap override bottom sheet.
+ */
+export function OverrideForm({ onSuccess = null, initialStatus = 'BUSY' }) {
+  const { professor, called_or_on_the_way: calledOrOnTheWay, refreshAll } = useProfessorSync()
+  const [form, setForm] = useState({ status: initialStatus, expiryRule: '', customValue: '', reason: '' })
+  const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
+
+  // Why: Enforce mandatory expiry_rule selection (and future custom timestamp) so status cannot stick forever.
+  const isCustomValid = form.expiryRule !== 'CUSTOM' || Boolean(parseCustomExpiryToUtcIso(form.customValue, getServerNowMs()))
+  const canApply = Boolean(form.status && form.expiryRule && isCustomValid)
+  // Why: Warn when switching to BUSY/AWAY/ON_LEAVE because API cancels any active CALLED student turn immediately.
+  const cancelsPendingCall = calledOrOnTheWay?.status === 'CALLED' && ['BUSY', 'AWAY', 'ON_LEAVE'].includes(form.status)
+  const { pending, handleSubmit, handleClear } = useOverrideFormActions({
+    ...form, canApply, onSuccess, refreshAll,
+  })
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-      <StatusGrid selectedStatus={status} onSelect={setStatus} />
+      <StatusGrid selectedStatus={form.status} onSelect={(v) => updateField('status', v)} />
       <ExpiryRuleGrid
-        selectedExpiry={expiryRule}
-        customValue={customValue}
-        onSelectExpiry={setExpiryRule}
-        onCustomChange={setCustomValue}
+        selectedExpiry={form.expiryRule}
+        customValue={form.customValue}
+        onSelectExpiry={(v) => updateField('expiryRule', v)}
+        onCustomChange={(v) => updateField('customValue', v)}
       />
-      <label className="flex flex-col gap-1">
-        <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-          Short reason (optional)
-        </span>
-        <input
-          type="text"
-          maxLength={120}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="e.g., Urgent department phone call"
-          className="min-h-[44px] w-full rounded-md border border-light-border-subtle bg-light-surface px-3 font-body text-body-md text-light-text-primary placeholder:text-light-text-muted focus:border-light-primary focus:ring-2 focus:ring-light-primary-subtle focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:placeholder:text-dark-text-muted dark:focus:border-dark-primary dark:focus:ring-dark-primary-subtle"
-        />
-      </label>
-      {cancelsPendingCall && (
-        <GuardrailNotice tone="warning" title="Pending call-in impact">
-          Switching to <strong>{status.replace('_', ' ')}</strong> will cancel{' '}
-          <strong>{calledOrOnTheWay.student_name}</strong>&apos;s active call-in and notify them immediately.
-        </GuardrailNotice>
-      )}
+      <OverrideReasonInput value={form.reason} onChange={(v) => updateField('reason', v)} />
+      <PendingCallImpactNotice visible={cancelsPendingCall} status={form.status} studentName={calledOrOnTheWay?.student_name} />
       <OverrideActionButtons
         canApply={canApply}
         isPending={pending}
         isManualActive={professor?.status_source === 'MANUAL_OVERRIDE'}
-        ctaLabel={ctaLabel}
+        ctaLabel={getOverrideCtaLabel(canApply, form.status, form.expiryRule)}
         onClear={handleClear}
       />
     </form>

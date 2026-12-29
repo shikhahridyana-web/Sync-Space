@@ -36,7 +36,7 @@ function QrActionButtons({ cabinUrl, profId }) {
       </div>
       <Link
         to={`/cabin/${profId}`}
-        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
+        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
       >
         <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
         Preview Public Cabin Page
@@ -47,7 +47,6 @@ function QrActionButtons({ cabinUrl, profId }) {
 
 /**
  * Printable Cabin Door QR card (P7) backed by qrcode.react QRCodeSVG.
- * Always keeps dark modules on a white quiet zone in Light & Dark modes for reliable scanning.
  */
 export function CabinDoorQrCard({ user }) {
   const profId = user?.id
@@ -67,6 +66,7 @@ export function CabinDoorQrCard({ user }) {
           Students scan outside your door for read-only live status—no login needed.
         </p>
       </div>
+      {/* Why: Lock QR container and bgColor to pure #FFFFFF even in Dark Mode so camera scanners read the quiet zone. */}
       <div className="flex flex-col items-center gap-2 rounded-md border border-light-border-subtle bg-white p-4 text-center">
         <QRCodeSVG
           value={cabinUrl}

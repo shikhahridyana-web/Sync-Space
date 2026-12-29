@@ -5,13 +5,14 @@ import { PurposeGroupTag } from '../common/PurposeGroupTag.jsx'
 
 function ReorderButtons({ isFirst, isLast, disabled, name, onMoveUp, onMoveDown }) {
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex shrink-0 items-center gap-1.5">
       <button
         type="button"
         disabled={isFirst || disabled}
         onClick={onMoveUp}
         aria-label={`Move ${name} up`}
-        className="flex h-9 w-9 items-center justify-center rounded-md border border-light-border-subtle bg-light-surface text-light-text-primary hover:bg-light-surface-subtle disabled:opacity-35 dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
+        // Why: Enforce 44px minimum tap targets (h-11 w-11) per docs/DESIGN.md on mobile reorder controls.
+        className="flex h-11 w-11 items-center justify-center rounded-md border border-light-border-subtle bg-light-surface text-light-text-primary hover:bg-light-surface-subtle disabled:opacity-35 dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
       >
         <ArrowUp className="h-4 w-4" strokeWidth={1.75} />
       </button>
@@ -20,10 +21,38 @@ function ReorderButtons({ isFirst, isLast, disabled, name, onMoveUp, onMoveDown 
         disabled={isLast || disabled}
         onClick={onMoveDown}
         aria-label={`Move ${name} down`}
-        className="flex h-9 w-9 items-center justify-center rounded-md border border-light-border-subtle bg-light-surface text-light-text-primary hover:bg-light-surface-subtle disabled:opacity-35 dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
+        className="flex h-11 w-11 items-center justify-center rounded-md border border-light-border-subtle bg-light-surface text-light-text-primary hover:bg-light-surface-subtle disabled:opacity-35 dark:border-dark-border-subtle dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-surface-subtle"
       >
         <ArrowDown className="h-4 w-4" strokeWidth={1.75} />
       </button>
+    </div>
+  )
+}
+
+function WaitingHeaderRow({ entry, index, total, busy, waitText, onMoveUp, onMoveDown }) {
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-light-accent-warm-fg font-mono text-mono-code font-semibold text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
+          #{entry.position || index + 1}
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
+            {entry.student_name}
+          </h3>
+          <p className="font-mono text-mono-code truncate text-light-text-secondary dark:text-dark-text-secondary">
+            {entry.student_roll || (entry.is_walkin ? 'No account' : 'Student')} · {waitText}
+          </p>
+        </div>
+      </div>
+      <ReorderButtons
+        isFirst={index === 0}
+        isLast={index === total - 1}
+        disabled={busy}
+        name={entry.student_name}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+      />
     </div>
   )
 }
@@ -72,39 +101,26 @@ export function WaitingQueueRow({
   onMoveUp,
   onMoveDown,
 }) {
+  // Why: Compute wait duration from server UTC offset so skew phone clocks display accurate queue wait times.
   const waitText = formatWaitingDuration(entry.created_at, getServerNowMs())
 
   return (
     <article className="flex flex-col gap-2.5 rounded-lg border border-light-border-subtle bg-light-surface p-3.5 dark:border-dark-border-subtle dark:bg-dark-surface">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-light-accent-warm-fg font-mono text-mono-code font-semibold text-white dark:bg-dark-accent-warm dark:text-dark-on-primary">
-            #{entry.position || index + 1}
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
-              {entry.student_name}
-            </h3>
-            <p className="font-mono text-mono-code truncate text-light-text-secondary dark:text-dark-text-secondary">
-              {entry.student_roll || (entry.is_walkin ? 'No account' : 'Student')} · {waitText}
-            </p>
-          </div>
-        </div>
-        <ReorderButtons
-          isFirst={index === 0}
-          isLast={index === total - 1}
-          disabled={busy}
-          name={entry.student_name}
-          onMoveUp={onMoveUp}
-          onMoveDown={onMoveDown}
-        />
-      </div>
+      <WaitingHeaderRow
+        entry={entry}
+        index={index}
+        total={total}
+        busy={busy}
+        waitText={waitText}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+      />
       <WaitingMetaDetails entry={entry} />
       <button
         type="button"
         disabled={!canCall || busy}
         onClick={onCall}
-        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface px-3 font-label text-label-sm text-light-primary hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-surface-subtle"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface px-3 font-label text-label-sm text-light-primary hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-surface-subtle"
       >
         <PhoneCall className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         {entry.is_walkin ? 'Call Walk-In' : 'Call Student'}

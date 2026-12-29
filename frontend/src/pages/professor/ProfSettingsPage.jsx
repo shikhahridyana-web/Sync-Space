@@ -28,69 +28,95 @@ function ProfessorProfileCard({ user }) {
   )
 }
 
+function CampusHoursRow({ user }) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="min-w-0">
+        <p className="font-title text-title-sm flex items-center gap-1.5">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
+          Campus Working Hours
+        </p>
+        <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Auto-hides status to Offline after hours
+        </p>
+      </div>
+      <span className="font-mono text-mono-code shrink-0 whitespace-nowrap">
+        {formatTime12h(user?.campus_hours_start || '08:30:00')}–{formatTime12h(user?.campus_hours_end || '18:00:00')}
+      </span>
+    </div>
+  )
+}
+
+function CampusVisibilityToggleRow({ campusOnly, onToggle }) {
+  // Why: campus_only_visibility hides off-hours presence on the public Door QR view to protect faculty privacy.
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="font-body text-body-sm">Campus-Only Live Visibility</p>
+        <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
+          Hides off-hours presence from Door QR
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={campusOnly}
+        aria-label="Campus-only live visibility"
+        onClick={onToggle}
+        className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${campusOnly ? 'bg-light-primary dark:bg-dark-primary' : 'bg-light-border-strong dark:bg-dark-border-strong'}`}
+      >
+        <span className={`h-5 w-5 rounded-full bg-white transition-transform duration-200 ${campusOnly ? 'translate-x-5' : 'translate-x-0'}`} />
+      </button>
+    </div>
+  )
+}
+
+function DoorQrDetailSelector({ qrLevel, onSelect }) {
+  const options = [
+    { value: 'MINIMAL', label: 'Status Only' },
+    { value: 'STANDARD', label: 'Status + Wait' },
+  ]
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <p className="font-body text-body-sm">Door QR Detail Level</p>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((opt) => {
+          const active = qrLevel === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSelect(opt)}
+              className={`min-h-[44px] rounded-md border-[1.5px] px-2 font-label text-label-sm ${
+                active
+                  ? 'border-transparent bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                  : 'border-light-border-strong bg-light-surface text-light-text-primary dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary'
+              }`}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function PrivacyControlsCard({ user, onPatch }) {
   const campusOnly = user?.campus_only_visibility ?? true
   const qrLevel = user?.door_qr_detail_level || 'STANDARD'
   return (
     <section className="print-hide flex flex-col divide-y divide-light-border-subtle overflow-hidden rounded-lg border border-light-border-subtle bg-light-surface dark:divide-dark-border-subtle dark:border-dark-border-subtle dark:bg-dark-surface">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <div className="min-w-0">
-          <p className="font-title text-title-sm flex items-center gap-1.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
-            Campus Working Hours
-          </p>
-          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Auto-hides status to Offline after hours
-          </p>
-        </div>
-        <span className="font-mono text-mono-code shrink-0 whitespace-nowrap">
-          {formatTime12h(user?.campus_hours_start || '08:30:00')}–{formatTime12h(user?.campus_hours_end || '18:00:00')}
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <p className="font-body text-body-sm">Campus-Only Live Visibility</p>
-          <p className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Hides off-hours presence from Door QR
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={campusOnly}
-          aria-label="Campus-only live visibility"
-          onClick={() => onPatch({ campus_only_visibility: !campusOnly }, 'Privacy visibility updated.')}
-          className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${campusOnly ? 'bg-light-primary dark:bg-dark-primary' : 'bg-light-border-strong dark:bg-dark-border-strong'}`}
-        >
-          <span className={`h-5 w-5 rounded-full bg-white transition-transform duration-200 ${campusOnly ? 'translate-x-5' : 'translate-x-0'}`} />
-        </button>
-      </div>
-      <div className="flex flex-col gap-2 px-4 py-3">
-        <p className="font-body text-body-sm">Door QR Detail Level</p>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { value: 'MINIMAL', label: 'Status Only' },
-            { value: 'STANDARD', label: 'Status + Wait' },
-          ].map((opt) => {
-            const active = qrLevel === opt.value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onPatch({ door_qr_detail_level: opt.value }, `Door QR set to ${opt.label}.`)}
-                className={`min-h-[40px] rounded-md border-[1.5px] px-2 font-label text-label-sm ${
-                  active
-                    ? 'border-transparent bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
-                    : 'border-light-border-strong bg-light-surface text-light-text-primary dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-text-primary'
-                }`}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <CampusHoursRow user={user} />
+      <CampusVisibilityToggleRow
+        campusOnly={campusOnly}
+        onToggle={() => onPatch({ campus_only_visibility: !campusOnly }, 'Privacy visibility updated.')}
+      />
+      <DoorQrDetailSelector
+        qrLevel={qrLevel}
+        onSelect={(opt) => onPatch({ door_qr_detail_level: opt.value }, `Door QR set to ${opt.label}.`)}
+      />
     </section>
   )
 }
