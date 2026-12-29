@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from core.config import settings
+from core.config import Settings, settings
 from core.errors import register_exception_handlers
 from routes.health import router as health_router
 
 
-def create_app() -> FastAPI:
+def create_app(app_settings: Settings = settings) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     application = FastAPI(
         title="SyncSpace API",
@@ -14,11 +14,12 @@ def create_app() -> FastAPI:
         description="Real-Time Faculty Availability & Smart Office-Hour Queue API",
     )
 
-    # Why: Allow browser requests only from the configured React origin and local Vite dev server.
+    # Why: Enforce configured CORS origins and disable credentials automatically when
+    # FRONTEND_URL=* is used in Phase 1 so browsers never hit invalid wildcard+credentials headers.
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_cors_origins,
-        allow_credentials=True,
+        allow_origins=app_settings.allowed_cors_origins,
+        allow_credentials=app_settings.cors_allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )
