@@ -141,6 +141,32 @@ function GroupSizeControl({ groupSize, onChangeSize, teammateNote, onChangeNote 
   )
 }
 
+function JoinSubmitControls({ professorId, groupSize, isSubmitting, onCancel }) {
+  return (
+    <div className="flex flex-col gap-2 pt-1">
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-light-primary px-4 font-label text-label-lg text-light-on-primary transition-transform hover:bg-light-primary-hover active:scale-[0.98] disabled:cursor-wait disabled:opacity-80 dark:bg-dark-primary dark:text-dark-on-primary dark:hover:bg-dark-primary-hover"
+      >
+        {isSubmitting && <Loader2 className="h-4 w-4" style={{ animation: 'spinLinear 900ms linear infinite' }} />}
+        {isSubmitting
+          ? 'Joining queue...'
+          : groupSize > 1
+            ? `Confirm & Join Queue (Group of ${groupSize})`
+            : 'Confirm & Join Queue'}
+      </button>
+      <Link
+        to={`/student/book/${professorId}`}
+        onClick={() => onCancel && onCancel()}
+        className="inline-flex min-h-[40px] w-full items-center justify-center whitespace-nowrap rounded-md font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
+      >
+        Book a Weekly Slot Instead
+      </Link>
+    </div>
+  )
+}
+
 /**
  * Shared Join Queue form rendered inside JoinQueueModal and /student/join/:profId (S3).
  */
@@ -179,7 +205,6 @@ export function JoinQueueForm({ professor, onJoined, onCancel = null }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <CabinConfirmationCard professor={professor} />
-
       <section className="flex flex-col gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
         <PurposePicker value={purpose} onChange={(next) => { setPurpose(next); setErrorMsg(null) }} />
         <textarea
@@ -192,43 +217,15 @@ export function JoinQueueForm({ professor, onJoined, onCancel = null }) {
           aria-label="Brief note for professor"
           className="w-full resize-none rounded-md border border-light-border-subtle bg-light-surface-subtle px-3 py-2 font-body text-body-sm text-light-text-primary placeholder:text-light-text-muted focus:border-light-primary focus:outline-none dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary dark:placeholder:text-dark-text-muted dark:focus:border-dark-primary"
         />
-        <GroupSizeControl
-          groupSize={groupSize}
-          onChangeSize={setGroupSize}
-          teammateNote={teammateNote}
-          onChangeNote={setTeammateNote}
-        />
+        <GroupSizeControl groupSize={groupSize} onChangeSize={setGroupSize} teammateNote={teammateNote} onChangeNote={setTeammateNote} />
       </section>
-
       {errorMsg && <GuardrailNotice tone="warning">{errorMsg}</GuardrailNotice>}
-
       <GuardrailNotice tone="info">
         Confirm cabin <span className="font-mono font-semibold">{professor.cabin_number || 'TBD'}</span> before joining.
         Once called, you have <span className="font-mono font-semibold">2:00</span> to accept and{' '}
         <span className="font-mono font-semibold">4:00</span> to arrive. Max 2 active queues.
       </GuardrailNotice>
-
-      <div className="flex flex-col gap-2 pt-1">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-light-primary px-4 font-label text-label-lg text-light-on-primary transition-transform hover:bg-light-primary-hover active:scale-[0.98] disabled:cursor-wait disabled:opacity-80 dark:bg-dark-primary dark:text-dark-on-primary dark:hover:bg-dark-primary-hover"
-        >
-          {isSubmitting && <Loader2 className="h-4 w-4" style={{ animation: 'spinLinear 900ms linear infinite' }} />}
-          {isSubmitting
-            ? 'Joining queue...'
-            : groupSize > 1
-              ? `Confirm & Join Queue (Group of ${groupSize})`
-              : 'Confirm & Join Queue'}
-        </button>
-        <Link
-          to={`/student/book/${professor.id}`}
-          onClick={() => onCancel && onCancel()}
-          className="inline-flex min-h-[40px] w-full items-center justify-center whitespace-nowrap rounded-md font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
-        >
-          Book a Weekly Slot Instead
-        </Link>
-      </div>
+      <JoinSubmitControls professorId={professor.id} groupSize={groupSize} isSubmitting={isSubmitting} onCancel={onCancel} />
     </form>
   )
 }

@@ -1,5 +1,5 @@
 import { ArrowUpDown, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConnectionSyncBanner } from '../../components/common/ConnectionSyncBanner.jsx'
 import { EmptyStateCard } from '../../components/common/EmptyStateCard.jsx'
 import { SearchFilterBar } from '../../components/common/SearchFilterBar.jsx'
@@ -26,37 +26,33 @@ function buildDirectoryQuery({ search, department, chip, sortBy }) {
   return query
 }
 
-/**
- * Screen S2 — Full searchable and filterable Faculty Directory using GET /api/faculty.
- */
-export function FacultyDirectoryPage() {
-  const { isOnline, justReconnected, facultyList: syncedFaculty, openJoinModal } = useStudentSync()
+function useDirectorySearch(syncedFaculty) {
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState('')
   const [activeChip, setActiveChip] = useState('all')
   const [sortBy, setSortBy] = useState('wait')
   const [results, setResults] = useState(syncedFaculty)
-  const [hasLoaded, setHasLoaded] = useState(syncedFaculty.length > 0)
   const [isLoading, setIsLoading] = useState(false)
+  const hasLoadedRef = useRef(syncedFaculty.length > 0)
 
   useEffect(() => {
     let active = true
-    // Why: Only flag loading on initial mount or filter change — avoid unmounting empty-state buttons during 5s background syncs.
-    if (!hasLoaded) setIsLoading(true)
+    // Why: Track initial hydration in a ref so flipping loaded state never triggers a duplicate mount fetch.
+    if (!hasLoadedRef.current) setIsLoading(true)
     const query = buildDirectoryQuery({ search, department, chip: activeChip, sortBy })
     getFacultyList(query, { suppressToast: true })
       .then((res) => {
         if (!active) return
-        let list = Array.isArray(res.faculty) ? res.faculty : []
-        if (activeChip === 'SLOTS') list = list.filter((item) => item.open_slots_count > 0)
+        const rawList = Array.isArray(res.faculty) ? res.faculty : []
+        let list = activeChip === 'SLOTS' ? rawList.filter((item) => item.open_slots_count > 0) : [...rawList]
         if (sortBy === 'name') list.sort((a, b) => a.full_name.localeCompare(b.full_name))
+        hasLoadedRef.current = true
         setResults(list)
-        setHasLoaded(true)
       })
       .catch(() => {})
       .finally(() => { if (active) setIsLoading(false) })
     return () => { active = false }
-  }, [search, department, activeChip, sortBy, syncedFaculty, hasLoaded])
+  }, [search, department, activeChip, sortBy, syncedFaculty])
 
   const resetFilters = () => {
     setSearch('')
@@ -64,45 +60,64 @@ export function FacultyDirectoryPage() {
     setActiveChip('all')
   }
 
+  return { search, setSearch, department, setDepartment, activeChip, setActiveChip, sortBy, setSortBy, results, isLoading, resetFilters }
+}
+
+function DirectoryResultToolbar({ count, isLoading, sortBy, onToggleSort }) {
+  return (
+    <div className="flex items-center justify-between gap-2 pt-0.5">
+      <p className="font-body text-body-sm min-w-0 truncate text-light-text-secondary dark:text-dark-text-secondary">
+        {isLoading ? 'Refreshing directory...' : `Showing ${count} faculty`}
+      </p>
+      <button
+        type="button"
+        onClick={onToggleSort}
+        className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-2 font-label text-label-sm text-light-primary hover:bg-light-primary-subtle dark:text-dark-primary dark:hover:bg-dark-primary-subtle"
+      >
+        <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={1.8} />
+        {sortBy === 'wait' ? 'Shortest Wait' : 'Name A–Z'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Screen S2 — Full searchable and filterable Faculty Directory using GET /api/faculty.
+ */
+export function FacultyDirectoryPage() {
+  const { isOnline, justReconnected, facultyList, openJoinModal } = useStudentSync()
+  const directory = useDirectorySearch(facultyList)
+
   return (
     <div className="flex flex-col gap-3">
       <ConnectionSyncBanner isOnline={isOnline} justReconnected={justReconnected} />
       <SearchFilterBar
-        searchValue={search}
-        onSearchChange={setSearch}
+        searchValue={directory.search}
+        onSearchChange={directory.setSearch}
         chips={DIRECTORY_CHIPS}
-        activeChip={activeChip}
-        onChipChange={setActiveChip}
-        department={department}
+        activeChip={directory.activeChip}
+        onChipChange={directory.setActiveChip}
+        department={directory.department}
         departments={DEPARTMENT_OPTIONS}
-        onDepartmentChange={setDepartment}
+        onDepartmentChange={directory.setDepartment}
       />
-
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <p className="font-body text-body-sm min-w-0 truncate text-light-text-secondary dark:text-dark-text-secondary">
-          {isLoading ? 'Refreshing directory...' : `Showing ${results.length} faculty`}
-        </p>
-        <button
-          type="button"
-          onClick={() => setSortBy((prev) => (prev === 'wait' ? 'name' : 'wait'))}
-          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-2 font-label text-label-sm text-light-primary hover:bg-light-primary-subtle dark:text-dark-primary dark:hover:bg-dark-primary-subtle"
-        >
-          <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={1.8} />
-          {sortBy === 'wait' ? 'Shortest Wait' : 'Name A–Z'}
-        </button>
-      </div>
-
-      {results.length === 0 && !isLoading ? (
+      <DirectoryResultToolbar
+        count={directory.results.length}
+        isLoading={directory.isLoading}
+        sortBy={directory.sortBy}
+        onToggleSort={() => directory.setSortBy((prev) => (prev === 'wait' ? 'name' : 'wait'))}
+      />
+      {directory.results.length === 0 && !directory.isLoading ? (
         <EmptyStateCard
           icon={Users}
           title="No faculty found"
           message="No professors matched your current search and department filters."
           actionLabel="Clear Filters"
-          onAction={resetFilters}
+          onAction={directory.resetFilters}
         />
       ) : (
         <section aria-label="Faculty directory results" className="flex flex-col gap-3">
-          {results.map((prof) => (
+          {directory.results.map((prof) => (
             <FacultyAvailabilityCard key={prof.id} professor={prof} onJoinClick={openJoinModal} />
           ))}
         </section>

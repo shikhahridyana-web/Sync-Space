@@ -19,20 +19,10 @@ const EMPTY_QUEUES = {
   server_time_utc: null,
 }
 
-/**
- * Single 5s polling owner and global modal host across all /student/* routes.
- * Ensures corridor Wi-Fi reconnect re-sync and Urgent Call-In pop-ups work on every student screen.
- */
-export function StudentSyncProvider({ children }) {
-  const { user, isAuthenticated } = useAuth()
-  const { showToast } = useToast()
-  const isStudent = isAuthenticated && user?.role === 'STUDENT'
-
+function useStudentSnapshot(isStudent) {
   const [myQueues, setMyQueues] = useState(EMPTY_QUEUES)
   const [facultyList, setFacultyList] = useState([])
   const [isInitialLoaded, setIsInitialLoaded] = useState(false)
-  const [joinModalProf, setJoinModalProf] = useState(null)
-  const [stepTwoState, setStepTwoState] = useState(null)
 
   const fetchStudentSnapshot = useCallback(async () => {
     const [queuesRes, facultyRes] = await Promise.all([
@@ -50,6 +40,11 @@ export function StudentSyncProvider({ children }) {
     sendPings: isStudent,
   })
 
+  return { myQueues, facultyList, isInitialLoaded, polling }
+}
+
+function useJoinModalState(refreshNow, showToast) {
+  const [joinModalProf, setJoinModalProf] = useState(null)
   const openJoinModal = useCallback((prof) => setJoinModalProf(prof), [])
   const closeJoinModal = useCallback(() => setJoinModalProf(null), [])
 
@@ -61,9 +56,28 @@ export function StudentSyncProvider({ children }) {
       } else {
         showToast(`Joined ${response?.entry?.professor_name || 'faculty'} queue.`, 'success')
       }
-      void polling.refreshNow()
+      void refreshNow()
     },
-    [showToast, polling],
+    [showToast, refreshNow],
+  )
+
+  return { joinModalProf, openJoinModal, closeJoinModal, handleJoined }
+}
+
+/**
+ * Single 5s polling owner and global modal host across all /student/* routes.
+ * Ensures corridor Wi-Fi reconnect re-sync and Urgent Call-In pop-ups work on every student screen.
+ */
+export function StudentSyncProvider({ children }) {
+  const { user, isAuthenticated } = useAuth()
+  const { showToast } = useToast()
+  const isStudent = isAuthenticated && user?.role === 'STUDENT'
+  const [stepTwoState, setStepTwoState] = useState(null)
+
+  const { myQueues, facultyList, isInitialLoaded, polling } = useStudentSnapshot(isStudent)
+  const { joinModalProf, openJoinModal, closeJoinModal, handleJoined } = useJoinModalState(
+    polling.refreshNow,
+    showToast,
   )
 
   const otherWaitingCount = myQueues.active_entries.filter(
@@ -71,26 +85,16 @@ export function StudentSyncProvider({ children }) {
   ).length
 
   const value = {
-    myQueues,
-    facultyList,
-    isInitialLoaded,
-    isOnline: polling.isOnline,
-    isSyncing: polling.isSyncing,
-    justReconnected: polling.justReconnected,
-    lastSyncedAt: polling.lastSyncedAt,
-    refreshAll: polling.refreshNow,
-    openJoinModal,
-    closeJoinModal,
+    myQueues, facultyList, isInitialLoaded,
+    isOnline: polling.isOnline, isSyncing: polling.isSyncing,
+    justReconnected: polling.justReconnected, lastSyncedAt: polling.lastSyncedAt,
+    refreshAll: polling.refreshNow, openJoinModal, closeJoinModal,
   }
 
   return (
     <StudentSyncContext.Provider value={value}>
       {children}
-      <JoinQueueModal
-        professor={joinModalProf}
-        onClose={closeJoinModal}
-        onJoined={handleJoined}
-      />
+      <JoinQueueModal professor={joinModalProf} onClose={closeJoinModal} onJoined={handleJoined} />
       <UrgentCallInModal
         urgentCall={myQueues.urgent_call}
         stepTwoState={stepTwoState}

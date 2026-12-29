@@ -31,6 +31,59 @@ function StudentProfileCard({ user }) {
   )
 }
 
+function AlertHealthHeader({ batteryExempt }) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="flex min-w-0 items-center gap-2">
+        <ShieldAlert className="h-4 w-4 shrink-0 text-light-status-closing-soon-fg dark:text-dark-status-closing-soon-fg" strokeWidth={1.8} />
+        <h2 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
+          Alert Delivery Health
+        </h2>
+      </div>
+      <span
+        className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-label text-label-sm ${
+          batteryExempt
+            ? 'bg-light-status-free-bg text-light-status-free-fg dark:bg-dark-status-free-bg dark:text-dark-status-free-fg'
+            : 'bg-light-status-closing-soon-bg text-light-status-closing-soon-fg dark:bg-dark-status-closing-soon-bg dark:text-dark-status-closing-soon-fg'
+        }`}
+      >
+        {batteryExempt ? 'Healthy' : 'Action Needed'}
+      </span>
+    </div>
+  )
+}
+
+function BackupAlertsToggleRow({ backupEnabled, onToggleBackup }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="font-body text-body-sm truncate">Backup Email / SMS Alert</p>
+        <p className="font-body text-body-sm truncate text-light-text-secondary dark:text-dark-text-secondary">
+          Triggers if push fails
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={backupEnabled}
+        aria-label="Backup Email or SMS alert"
+        onClick={onToggleBackup}
+        className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${
+          backupEnabled
+            ? 'bg-light-primary dark:bg-dark-primary'
+            : 'bg-light-border-strong dark:bg-dark-border-strong'
+        }`}
+      >
+        <span
+          className={`h-5 w-5 rounded-full bg-white transition-transform duration-200 ${
+            backupEnabled ? 'translate-x-5' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  )
+}
+
 function AlertDeliveryCard({ backupEnabled, onToggleBackup }) {
   const [batteryExempt, setBatteryExempt] = useState(false)
 
@@ -42,24 +95,7 @@ function AlertDeliveryCard({ backupEnabled, onToggleBackup }) {
           : 'border-l-light-status-closing-soon-dot dark:border-l-dark-status-closing-soon-dot'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-light-status-closing-soon-fg dark:text-dark-status-closing-soon-fg" strokeWidth={1.8} />
-          <h2 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
-            Alert Delivery Health
-          </h2>
-        </div>
-        <span
-          className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-label text-label-sm ${
-            batteryExempt
-              ? 'bg-light-status-free-bg text-light-status-free-fg dark:bg-dark-status-free-bg dark:text-dark-status-free-fg'
-              : 'bg-light-status-closing-soon-bg text-light-status-closing-soon-fg dark:bg-dark-status-closing-soon-bg dark:text-dark-status-closing-soon-fg'
-          }`}
-        >
-          {batteryExempt ? 'Healthy' : 'Action Needed'}
-        </span>
-      </div>
-
+      <AlertHealthHeader batteryExempt={batteryExempt} />
       <div className="divide-y divide-light-border-subtle border-t border-light-border-subtle dark:divide-dark-border-subtle dark:border-dark-border-subtle">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <span className="font-body text-body-sm truncate">OS Push Permissions</span>
@@ -83,41 +119,36 @@ function AlertDeliveryCard({ backupEnabled, onToggleBackup }) {
             {batteryExempt ? 'Exempted' : 'Fix Now'}
           </button>
         </div>
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <div className="min-w-0">
-            <p className="font-body text-body-sm truncate">Backup Email / SMS Alert</p>
-            <p className="font-body text-body-sm truncate text-light-text-secondary dark:text-dark-text-secondary">
-              Triggers if push fails
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={backupEnabled}
-            aria-label="Backup Email or SMS alert"
-            onClick={onToggleBackup}
-            className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${
-              backupEnabled
-                ? 'bg-light-primary dark:bg-dark-primary'
-                : 'bg-light-border-strong dark:bg-dark-border-strong'
-            }`}
-          >
-            <span
-              className={`h-5 w-5 rounded-full bg-white transition-transform duration-200 ${
-                backupEnabled ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
-        </div>
+        <BackupAlertsToggleRow backupEnabled={backupEnabled} onToggleBackup={onToggleBackup} />
       </div>
     </section>
   )
 }
 
-/**
- * Screen S9 — Student Settings: Profile, Alert Health, Light/Dark toggle, 6-row menu + Logout.
- */
-export function StudentSettingsPage() {
+function AppearanceSection({ onQuickFlip, onSelectTheme }) {
+  return (
+    <section className="flex flex-col gap-2.5 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-title text-title-sm text-light-text-primary dark:text-dark-text-primary">Appearance</h2>
+          <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
+            Synced with your campus preferences
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onQuickFlip}
+          className="font-label text-label-sm shrink-0 whitespace-nowrap text-light-primary hover:underline dark:text-dark-primary"
+        >
+          Quick Flip
+        </button>
+      </div>
+      <ThemeSwitcher onSelectTheme={onSelectTheme} />
+    </section>
+  )
+}
+
+function useStudentSettingsActions() {
   const { user, logout, updateUserLocal } = useAuth()
   const { theme, setTheme } = useTheme()
   const { showToast } = useToast()
@@ -149,35 +180,27 @@ export function StudentSettingsPage() {
     navigate('/login', { replace: true })
   }
 
+  return { user, showToast, handleToggleBackup, persistThemePreference, handleThemeSync, handleLogout }
+}
+
+/**
+ * Screen S9 — Student Settings: Profile, Alert Health, Light/Dark toggle, 6-row menu + Logout.
+ */
+export function StudentSettingsPage() {
+  const {
+    user,
+    showToast,
+    handleToggleBackup,
+    persistThemePreference,
+    handleThemeSync,
+    handleLogout,
+  } = useStudentSettingsActions()
+
   return (
     <div className="flex flex-col gap-3">
       <StudentProfileCard user={user} />
-      <AlertDeliveryCard
-        backupEnabled={user?.backup_alerts_enabled ?? true}
-        onToggleBackup={handleToggleBackup}
-      />
-
-      <section className="flex flex-col gap-2.5 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="font-title text-title-sm text-light-text-primary dark:text-dark-text-primary">
-              Appearance
-            </h2>
-            <p className="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary">
-              Synced with your campus preferences
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleThemeSync}
-            className="font-label text-label-sm shrink-0 whitespace-nowrap text-light-primary hover:underline dark:text-dark-primary"
-          >
-            Quick Flip
-          </button>
-        </div>
-        <ThemeSwitcher onSelectTheme={persistThemePreference} />
-      </section>
-
+      <AlertDeliveryCard backupEnabled={user?.backup_alerts_enabled ?? true} onToggleBackup={handleToggleBackup} />
+      <AppearanceSection onQuickFlip={handleThemeSync} onSelectTheme={persistThemePreference} />
       <SettingsMenuList
         onSelectItem={(row) => showToast(`${row.label} settings are ready in your campus profile.`, 'info')}
         onLogout={handleLogout}

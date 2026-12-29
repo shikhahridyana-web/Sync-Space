@@ -56,15 +56,32 @@ function SectionSwitcher({ activeTab, queueCount, maxQueues, bookingCount, onCha
   )
 }
 
-/**
- * Screen S5 — Active & Paused live queues + Scheduled Bookings + USE_MOCK simulator panel.
- */
-export function ActiveQueuesPage() {
-  const { myQueues, isOnline, justReconnected, refreshAll } = useStudentSync()
-  const { showToast } = useToast()
-  const navigate = useNavigate()
-  const { isActionPending, runWithLock } = useSubmitLock()
-  const [activeTab, setActiveTab] = useState('queues')
+function useQueueTicketActions(refreshAll, showToast, runWithLock) {
+  const runAction = (lockKey, task, successMsg, variant = 'info') =>
+    // Why: Double-tap submit lock prevents rapid duplicate leave/pause/resume actions that trigger rate limits.
+    runWithLock(lockKey, async () => {
+      try {
+        await task()
+        showToast(successMsg, variant)
+        await refreshAll()
+      } catch { /* Handled by ToastContext. */ }
+    })
+
+  return {
+    handleLeave: (id) => runAction(`leave-${id}`, () => leaveQueue(id), 'Left queue.'),
+    handlePause: (id) => runAction(`pause-${id}`, () => pauseQueue(id), 'Queue paused.'),
+    handleResume: (id) => runAction(`resume-${id}`, () => resumeQueue(id), 'Queue resumed.', 'success'),
+    handleFlagEmpty: (profId) =>
+      runWithLock(`flag-${profId}`, async () => {
+        try {
+          await flagCabinEmpty(profId)
+          showToast('Cabin Empty? flag sent to faculty for check-in.', 'success')
+        } catch { /* Handled by ToastContext. */ }
+      }),
+  }
+}
+
+function useBookingsState(serverTimeUtc, showToast, runWithLock) {
   const [bookings, setBookings] = useState([])
 
   const loadBookings = useCallback(async () => {
@@ -76,47 +93,7 @@ export function ActiveQueuesPage() {
 
   useEffect(() => {
     void loadBookings()
-  }, [loadBookings, myQueues.server_time_utc])
-
-  const handleRefreshBoth = async () => {
-    await Promise.all([refreshAll(), loadBookings()])
-  }
-
-  const handleLeave = (entryId) =>
-    // Why: Double-tap submit lock prevents rapid duplicate leave actions that trigger spam rate limits.
-    runWithLock(`leave-${entryId}`, async () => {
-      try {
-        await leaveQueue(entryId)
-        showToast('Left queue.', 'info')
-        await refreshAll()
-      } catch { /* Handled by ToastContext. */ }
-    })
-
-  const handlePause = (entryId) =>
-    runWithLock(`pause-${entryId}`, async () => {
-      try {
-        await pauseQueue(entryId)
-        showToast('Queue paused.', 'info')
-        await refreshAll()
-      } catch { /* Handled by ToastContext. */ }
-    })
-
-  const handleResume = (entryId) =>
-    runWithLock(`resume-${entryId}`, async () => {
-      try {
-        await resumeQueue(entryId)
-        showToast('Queue resumed.', 'success')
-        await refreshAll()
-      } catch { /* 409 QUEUE_CAP_EXCEEDED toast emitted centrally. */ }
-    })
-
-  const handleFlagEmpty = (profId) =>
-    runWithLock(`flag-${profId}`, async () => {
-      try {
-        await flagCabinEmpty(profId)
-        showToast('Cabin Empty? flag sent to faculty for check-in.', 'success')
-      } catch { /* Handled by ToastContext. */ }
-    })
+  }, [loadBookings, serverTimeUtc])
 
   const handleCancelSlot = (slotId) =>
     runWithLock(`cancel-slot-${slotId}`, async () => {
@@ -127,6 +104,78 @@ export function ActiveQueuesPage() {
       } catch { /* Handled by ToastContext. */ }
     })
 
+  return { bookings, loadBookings, handleCancelSlot }
+}
+
+function LiveQueuesSection({ entries, isActionPending, actions, onBrowse }) {
+  return (
+    <section aria-label="Live queues" className="flex flex-col gap-3">
+      {entries.length === 0 ? (
+        <EmptyStateCard
+          icon={Ticket}
+          title="No active queues"
+          message="Browse live faculty availability to join a smart cabin queue."
+          actionLabel="Browse Directory"
+          onAction={onBrowse}
+        />
+      ) : (
+        entries.map((entry) => (
+          <ActiveQueueTicketCard
+            key={entry.id}
+            entry={entry}
+            isActionPending={isActionPending}
+            onLeave={actions.handleLeave}
+            onPause={actions.handlePause}
+            onResume={actions.handleResume}
+            onFlagEmpty={actions.handleFlagEmpty}
+          />
+        ))
+      )}
+    </section>
+  )
+}
+
+function BookingsSection({ bookings, isActionPending, onCancel, onBookSen }) {
+  return (
+    <section aria-label="Scheduled bookings" className="flex flex-col gap-3">
+      {bookings.length === 0 ? (
+        <EmptyStateCard
+          icon={Calendar}
+          title="No booked slots yet"
+          message="Reserve a weekly office-hour slot for a guaranteed meeting window."
+          actionLabel="Book with Prof. Sen"
+          onAction={onBookSen}
+        />
+      ) : (
+        bookings.map((booking) => (
+          <BookedSlotCard
+            key={booking.id}
+            booking={booking}
+            isCancelling={isActionPending(`cancel-slot-${booking.id}`)}
+            onCancel={onCancel}
+          />
+        ))
+      )}
+    </section>
+  )
+}
+
+/**
+ * Screen S5 — Active & Paused live queues + Scheduled Bookings + USE_MOCK simulator panel.
+ */
+export function ActiveQueuesPage() {
+  const { myQueues, isOnline, justReconnected, refreshAll } = useStudentSync()
+  const { showToast } = useToast()
+  const navigate = useNavigate()
+  const { isActionPending, runWithLock } = useSubmitLock()
+  const [activeTab, setActiveTab] = useState('queues')
+
+  const ticketActions = useQueueTicketActions(refreshAll, showToast, runWithLock)
+  const { bookings, loadBookings, handleCancelSlot } = useBookingsState(
+    myQueues.server_time_utc,
+    showToast,
+    runWithLock,
+  )
   const allQueueEntries = [...myQueues.active_entries, ...myQueues.paused_entries]
 
   return (
@@ -139,55 +188,22 @@ export function ActiveQueuesPage() {
         bookingCount={bookings.length}
         onChange={setActiveTab}
       />
-
       {activeTab === 'queues' ? (
-        <section aria-label="Live queues" className="flex flex-col gap-3">
-          {allQueueEntries.length === 0 ? (
-            <EmptyStateCard
-              icon={Ticket}
-              title="No active queues"
-              message="Browse live faculty availability to join a smart cabin queue."
-              actionLabel="Browse Directory"
-              onAction={() => navigate('/student/directory')}
-            />
-          ) : (
-            allQueueEntries.map((entry) => (
-              <ActiveQueueTicketCard
-                key={entry.id}
-                entry={entry}
-                isActionPending={isActionPending}
-                onLeave={handleLeave}
-                onPause={handlePause}
-                onResume={handleResume}
-                onFlagEmpty={handleFlagEmpty}
-              />
-            ))
-          )}
-        </section>
+        <LiveQueuesSection
+          entries={allQueueEntries}
+          isActionPending={isActionPending}
+          actions={ticketActions}
+          onBrowse={() => navigate('/student/directory')}
+        />
       ) : (
-        <section aria-label="Scheduled bookings" className="flex flex-col gap-3">
-          {bookings.length === 0 ? (
-            <EmptyStateCard
-              icon={Calendar}
-              title="No booked slots yet"
-              message="Reserve a weekly office-hour slot for a guaranteed meeting window."
-              actionLabel="Book with Prof. Sen"
-              onAction={() => navigate('/student/book/11')}
-            />
-          ) : (
-            bookings.map((booking) => (
-              <BookedSlotCard
-                key={booking.id}
-                booking={booking}
-                isCancelling={isActionPending(`cancel-slot-${booking.id}`)}
-                onCancel={handleCancelSlot}
-              />
-            ))
-          )}
-        </section>
+        <BookingsSection
+          bookings={bookings}
+          isActionPending={isActionPending}
+          onCancel={handleCancelSlot}
+          onBookSen={() => navigate('/student/book/11')}
+        />
       )}
-
-      <MockScenarioPanel onRefresh={handleRefreshBoth} />
+      <MockScenarioPanel onRefresh={() => Promise.all([refreshAll(), loadBookings()])} />
     </div>
   )
 }

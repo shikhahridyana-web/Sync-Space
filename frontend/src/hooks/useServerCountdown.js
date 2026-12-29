@@ -14,6 +14,7 @@ function computeElapsedSec(startIso) {
   if (!startIso) return 0
   const startMs = Date.parse(startIso)
   if (!Number.isFinite(startMs)) return 0
+  // Why: Compare meeting_started_at against server UTC offset so device clock drift never skews meeting length.
   return Math.max(0, Math.floor((getServerNowMs() - startMs) / 1000))
 }
 

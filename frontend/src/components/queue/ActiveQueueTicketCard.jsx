@@ -32,12 +32,38 @@ function TicketHeader({ entry }) {
   )
 }
 
+function SecondaryTicketControls({ entry, isActionPending, onPause, onFlagEmpty }) {
+  const flagPending = isActionPending(`flag-${entry.prof_id}`)
+  return (
+    <div className="flex items-center gap-1.5">
+      {onPause && (
+        <button
+          type="button"
+          disabled={isActionPending(`pause-${entry.id}`)}
+          onClick={() => onPause(entry.id)}
+          className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 py-2 font-label text-label-sm text-light-text-secondary hover:text-light-text-primary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
+        >
+          Pause
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={flagPending}
+        onClick={() => onFlagEmpty(entry.prof_id)}
+        className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 py-2 font-label text-label-sm text-light-text-secondary hover:text-light-text-primary disabled:opacity-70 dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
+      >
+        <Flag className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        Empty?
+      </button>
+    </div>
+  )
+}
+
 function ActiveTicketActions({ entry, isActionPending, onLeave, onPause, onResume, onFlagEmpty }) {
   const isPaused = entry.status === 'PAUSED'
   const isSession = entry.status === 'ON_THE_WAY' || entry.status === 'IN_MEETING'
   const leavePending = isActionPending(`leave-${entry.id}`)
   const resumePending = isActionPending(`resume-${entry.id}`)
-  const flagPending = isActionPending(`flag-${entry.prof_id}`)
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
@@ -71,29 +97,13 @@ function ActiveTicketActions({ entry, isActionPending, onLeave, onPause, onResum
           Leave Queue
         </button>
       </div>
-
       {!isPaused && !isSession && (
-        <div className="flex items-center gap-1.5">
-          {onPause && (
-            <button
-              type="button"
-              disabled={isActionPending(`pause-${entry.id}`)}
-              onClick={() => onPause(entry.id)}
-              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 py-2 font-label text-label-sm text-light-text-secondary hover:text-light-text-primary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
-            >
-              Pause
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={flagPending}
-            onClick={() => onFlagEmpty(entry.prof_id)}
-            className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-md border border-light-border-subtle bg-light-surface-subtle px-2.5 py-2 font-label text-label-sm text-light-text-secondary hover:text-light-text-primary disabled:opacity-70 dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
-          >
-            <Flag className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            Empty?
-          </button>
-        </div>
+        <SecondaryTicketControls
+          entry={entry}
+          isActionPending={isActionPending}
+          onPause={onPause}
+          onFlagEmpty={onFlagEmpty}
+        />
       )}
     </div>
   )

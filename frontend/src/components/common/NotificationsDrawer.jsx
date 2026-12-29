@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
   getNotifications,
+  getServerNowMs,
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../services/api.js'
@@ -10,7 +11,8 @@ import {
 function formatRelativeTime(isoString) {
   const parsed = Date.parse(isoString)
   if (!Number.isFinite(parsed)) return ''
-  const mins = Math.max(0, Math.floor((Date.now() - parsed) / 60000))
+  // Why: Compare timestamps against synced server UTC so lagging device clocks stay accurate.
+  const mins = Math.max(0, Math.floor((getServerNowMs() - parsed) / 60000))
   if (mins < 1) return 'Just now'
   if (mins < 60) return `${mins}m ago`
   const hours = Math.floor(mins / 60)
@@ -86,12 +88,7 @@ function NotificationsBody({ isLoading, items, onMarkRead }) {
   )
 }
 
-/**
- * Interactive slide-in Notifications Drawer wired to /api/notifications.
- * Uses a blur-free #0C1719/60 scrim and max-h-[85dvh] scroll guard per docs/DESIGN.md.
- */
-export function NotificationsDrawer({ isOpen, onClose }) {
-  const { setUnreadNotifications } = useAuth()
+function useNotificationsDrawerState(isOpen, setUnreadNotifications) {
   const [items, setItems] = useState([])
   const [isLoading, setIsLoading] = useState(false)
 
@@ -109,8 +106,6 @@ export function NotificationsDrawer({ isOpen, onClose }) {
       .finally(() => { if (active) setIsLoading(false) })
     return () => { active = false }
   }, [isOpen, setUnreadNotifications])
-
-  if (!isOpen) return null
 
   const handleMarkRead = async (notifId) => {
     try {
@@ -131,7 +126,51 @@ export function NotificationsDrawer({ isOpen, onClose }) {
     } catch { /* Keep unread state if offline. */ }
   }
 
-  const hasUnread = items.some((row) => !row.is_read)
+  return { items, isLoading, hasUnread: items.some((row) => !row.is_read), handleMarkRead, handleMarkAll }
+}
+
+function NotificationsHeader({ hasUnread, onMarkAll, onClose }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-light-border-subtle px-4 py-3 dark:border-dark-border-subtle">
+      <h2 className="font-headline text-headline-md text-light-text-primary dark:text-dark-text-primary">
+        Notifications
+      </h2>
+      <div className="flex items-center gap-1">
+        {hasUnread && (
+          <button
+            type="button"
+            onClick={onMarkAll}
+            className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-sm px-2 font-label text-label-sm text-light-primary hover:bg-light-primary-subtle dark:text-dark-primary dark:hover:bg-dark-primary-subtle"
+          >
+            <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            Mark all
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close notifications"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-light-text-secondary hover:bg-light-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface-subtle"
+        >
+          <X className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Interactive slide-in Notifications Drawer wired to /api/notifications.
+ * Uses a blur-free #0C1719/60 scrim and max-h-[85dvh] scroll guard per docs/DESIGN.md.
+ */
+export function NotificationsDrawer({ isOpen, onClose }) {
+  const { setUnreadNotifications } = useAuth()
+  const { items, isLoading, hasUnread, handleMarkRead, handleMarkAll } = useNotificationsDrawerState(
+    isOpen,
+    setUnreadNotifications,
+  )
+
+  if (!isOpen) return null
 
   return (
     <div
@@ -146,31 +185,7 @@ export function NotificationsDrawer({ isOpen, onClose }) {
         style={{ boxShadow: '0 20px 44px -12px rgba(16, 43, 47, 0.34)' }}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-light-border-subtle px-4 py-3 dark:border-dark-border-subtle">
-          <h2 className="font-headline text-headline-md text-light-text-primary dark:text-dark-text-primary">
-            Notifications
-          </h2>
-          <div className="flex items-center gap-1">
-            {hasUnread && (
-              <button
-                type="button"
-                onClick={handleMarkAll}
-                className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-sm px-2 font-label text-label-sm text-light-primary hover:bg-light-primary-subtle dark:text-dark-primary dark:hover:bg-dark-primary-subtle"
-              >
-                <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Mark all
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close notifications"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-light-text-secondary hover:bg-light-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface-subtle"
-            >
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-          </div>
-        </div>
+        <NotificationsHeader hasUnread={hasUnread} onMarkAll={handleMarkAll} onClose={onClose} />
         <div className="overflow-y-auto">
           <NotificationsBody isLoading={isLoading} items={items} onMarkRead={handleMarkRead} />
         </div>

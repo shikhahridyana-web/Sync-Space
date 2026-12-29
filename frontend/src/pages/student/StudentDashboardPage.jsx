@@ -105,9 +105,51 @@ function filterDashboardFaculty(facultyList, search, activeChip) {
     const matchesChip = activeChip === 'all' || prof.live_status === activeChip
     if (!matchesChip) return false
     if (!needle) return true
-    const haystack = `${prof.full_name} ${prof.department} ${prof.cabin_number || ''}`.toLowerCase()
+    const deptCode = getDepartmentShortCode(prof.department)
+    const haystack = `${prof.full_name} ${prof.department} ${deptCode} ${prof.cabin_number || ''}`.toLowerCase()
     return haystack.includes(needle)
   })
+}
+
+function LiveFacultyFeed({ isInitialLoaded, filteredFaculty, onResetFilters, onJoinClick }) {
+  return (
+    <section aria-label="Live faculty availability" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <h2 className="font-headline text-headline-md text-light-text-primary dark:text-dark-text-primary">
+          Live Faculty
+        </h2>
+        <Link
+          to="/student/directory"
+          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
+        >
+          Directory <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+        </Link>
+      </div>
+
+      {!isInitialLoaded ? (
+        <p className="font-body text-body-sm py-6 text-center text-light-text-secondary dark:text-dark-text-secondary">
+          Loading live faculty availability...
+        </p>
+      ) : filteredFaculty.length === 0 ? (
+        <EmptyStateCard
+          icon={Users}
+          title="No faculty match"
+          message="Try clearing your search or switching the live status filter."
+          actionLabel="Reset Filters"
+          onAction={onResetFilters}
+        />
+      ) : (
+        filteredFaculty.map((prof) => (
+          <FacultyAvailabilityCard
+            key={prof.id}
+            professor={prof}
+            onJoinClick={onJoinClick}
+            showAvatar={false}
+          />
+        ))
+      )}
+    </section>
+  )
 }
 
 /**
@@ -130,21 +172,13 @@ export function StudentDashboardPage() {
   return (
     <div className="flex flex-col gap-3">
       <ConnectionSyncBanner isOnline={isOnline} justReconnected={justReconnected} />
-      <StudentIdentityStrip
-        user={user}
-        activeCount={myQueues.active_count}
-        maxQueues={myQueues.max_active_queues}
-      />
-
+      <StudentIdentityStrip user={user} activeCount={myQueues.active_count} maxQueues={myQueues.max_active_queues} />
       {cooldownActive && (
         <GuardrailNotice tone="warning" title="Missed-Turn Cooldown Active">
-          Queue joins are paused for{' '}
-          <ServerCountdown targetIso={myQueues.cooldown_until} compact showProgress={false} />.
+          Queue joins are paused for <ServerCountdown targetIso={myQueues.cooldown_until} compact showProgress={false} />.
         </GuardrailNotice>
       )}
-
       {featuredEntry && <ActiveQueueHighlightCard entry={featuredEntry} />}
-
       <SearchFilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -152,43 +186,12 @@ export function StudentDashboardPage() {
         activeChip={activeChip}
         onChipChange={setActiveChip}
       />
-
-      <section aria-label="Live faculty availability" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <h2 className="font-headline text-headline-md text-light-text-primary dark:text-dark-text-primary">
-            Live Faculty
-          </h2>
-          <Link
-            to="/student/directory"
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap font-label text-label-sm text-light-primary hover:underline dark:text-dark-primary"
-          >
-            Directory <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-          </Link>
-        </div>
-
-        {!isInitialLoaded ? (
-          <p className="font-body text-body-sm py-6 text-center text-light-text-secondary dark:text-dark-text-secondary">
-            Loading live faculty availability...
-          </p>
-        ) : filteredFaculty.length === 0 ? (
-          <EmptyStateCard
-            icon={Users}
-            title="No faculty match"
-            message="Try clearing your search or switching the live status filter."
-            actionLabel="Reset Filters"
-            onAction={() => { setSearch(''); setActiveChip('all') }}
-          />
-        ) : (
-          filteredFaculty.map((prof) => (
-            <FacultyAvailabilityCard
-              key={prof.id}
-              professor={prof}
-              onJoinClick={openJoinModal}
-              showAvatar={false}
-            />
-          ))
-        )}
-      </section>
+      <LiveFacultyFeed
+        isInitialLoaded={isInitialLoaded}
+        filteredFaculty={filteredFaculty}
+        onResetFilters={() => { setSearch(''); setActiveChip('all') }}
+        onJoinClick={openJoinModal}
+      />
     </div>
   )
 }

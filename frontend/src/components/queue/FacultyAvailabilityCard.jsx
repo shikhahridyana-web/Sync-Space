@@ -53,12 +53,14 @@ function FacultyCardAction({ professor, onJoinClick }) {
  */
 export function FacultyAvailabilityCard({ professor, onJoinClick, showAvatar = true }) {
   const deptCode = getDepartmentShortCode(professor.department)
-  const isClosed = professor.queue_mode === 'CLOSED' && professor.live_status === 'FREE'
+  const showQueueMode = professor.live_status === 'FREE' && professor.queue_mode !== 'OPEN'
   const waitText = isFacultyJoinable(professor)
     ? `${professor.waiting_count} waiting · ~${professor.estimated_wait_mins}m`
     : professor.open_slots_count > 0
       ? `${professor.open_slots_count} slots open`
-      : professor.next_free_estimate || 'Check later'
+      : professor.queue_mode === 'CLOSED' && professor.live_status === 'FREE'
+        ? 'Queue closed'
+        : professor.next_free_estimate || 'Check later'
 
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 dark:border-dark-border-subtle dark:bg-dark-surface">
@@ -81,7 +83,7 @@ export function FacultyAvailabilityCard({ professor, onJoinClick, showAvatar = t
             </p>
           </div>
         </div>
-        {isClosed ? <QueueModeBadge mode="CLOSED" /> : <StatusPill status={professor.live_status} />}
+        {showQueueMode ? <QueueModeBadge mode={professor.queue_mode} /> : <StatusPill status={professor.live_status} />}
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-light-border-subtle pt-3 dark:border-dark-border-subtle">
