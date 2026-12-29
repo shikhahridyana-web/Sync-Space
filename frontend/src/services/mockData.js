@@ -1588,35 +1588,172 @@ function drainBannedStudentQueues(student, reason) {
   pushNotification(student.id, 'ACCOUNT_RESTRICTION', 'Account restricted', reason)
 }
 
+function forceClearProfessorQueue(prof, reason) {
+  const meta = state.facultyMeta[prof.id]
+  // Why: Emergency queue reset clears zombie IN_MEETING/CALLED/ON_THE_WAY rows and notifies affected students.
+  state.queueEntries.forEach((row) => {
+    if (row.prof_id === prof.id && NON_TERMINAL_QUEUE_STATUSES.has(row.status)) {
+      row.status = 'CANCELLED'
+      row.priority_note = reason
+      pushNotification(row.student_id, 'QUEUE_RESET', `${prof.full_name} queue reset`, reason)
+    }
+  })
+  meta.live_status = 'FREE'
+  meta.status_source = 'AUTO_TIMETABLE'
+  meta.override_expires_at = null
+  meta.override_reason = null
+  meta.status_subtitle = 'Queue reset by Dept. Admin'
+  meta.mock_class_collision = null
+}
+
+function serializeAdminProfessor(prof, adminUser) {
+  const card = serializeFacultyCard(prof, adminUser)
+  const activeMeeting = state.queueEntries.find(
+    (row) => row.prof_id === prof.id && row.status === 'IN_MEETING',
+  )
+  if (!activeMeeting?.meeting_started_at) return card
+  const elapsedMins = Math.max(
+    0,
+    Math.floor((Date.now() - Date.parse(activeMeeting.meeting_started_at)) / 60000),
+  )
+  return {
+    ...card,
+    active_meeting_started_at: activeMeeting.meeting_started_at,
+    active_meeting_mins: elapsedMins,
+  }
+}
+
+const VALID_BLOCK_TYPES = new Set(['LECTURE', 'LAB', 'OFFICE_HOURS'])
+
+function normalizeTimeValue(raw) {
+  const trimmed = String(raw || '').trim()
+  if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`
+  if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) return trimmed
+  return ''
+}
+
+function validateBlockFields(block, index) {
+  const issues = []
+  const label = `Row ${index + 1}`
+  const email = String(block?.prof_email || '').trim().toLowerCase()
+  const prof = state.users.find((u) => u.role === 'PROFESSOR' && u.email.toLowerCase() === email)
+  if (!prof) issues.push(`${label}: unknown faculty email "${block?.prof_email || ''}"`)
+  const dow = Number(block?.day_of_week)
+  if (!Number.isInteger(dow) || dow < 0 || dow > 6) issues.push(`${label}: day_of_week must be 0–6`)
+  const start = normalizeTimeValue(block?.start_time)
+  const end = normalizeTimeValue(block?.end_time)
+  if (!start || !end || start >= end) issues.push(`${label}: start_time must be before end_time`)
+  const blockType = String(block?.block_type || '').toUpperCase()
+  if (!VALID_BLOCK_TYPES.has(blockType)) issues.push(`${label}: invalid block_type "${block?.block_type || ''}"`)
+  if (!String(block?.title || '').trim()) issues.push(`${label}: title is required`)
+  if (!String(block?.room || '').trim()) issues.push(`${label}: room is required`)
+  return { issues, normalized: { prof, dow, start, end, blockType, title: String(block?.title || '').trim(), room: String(block?.room || '').trim() } }
+}
+
+function findTimetableOverlaps(entry, index, existingRows, batchRows) {
+  const conflicts = []
+  const label = `Row ${index + 1}`
+  const roomKey = entry.room.toLowerCase()
+  const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && aEnd > bStart
+
+  // Why: Reject room or faculty double-booking against both saved schedules and earlier rows in the same batch.
+  existingRows.forEach((row) => {
+    if (row.is_cancelled || row.day_of_week !== entry.dow) return
+    if (!overlaps(entry.start, entry.end, row.start_time, row.end_time)) return
+    if (row.prof_id === entry.prof.id) {
+      conflicts.push(`${label}: ${entry.prof.full_name} already has "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`)
+    } else if (String(row.room || '').toLowerCase() === roomKey) {
+      conflicts.push(`${label}: room ${entry.room} is booked by "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`)
+    }
+  })
+  batchRows.forEach((prev, prevIdx) => {
+    if (prev.dow !== entry.dow || !overlaps(entry.start, entry.end, prev.start, prev.end)) return
+    if (prev.prof.id === entry.prof.id) {
+      conflicts.push(`${label}: overlaps Row ${prevIdx + 1} for ${entry.prof.full_name}`)
+    } else if (prev.room.toLowerCase() === roomKey) {
+      conflicts.push(`${label}: room ${entry.room} overlaps Row ${prevIdx + 1}`)
+    }
+  })
+  return conflicts
+}
+
+function handleBulkTimetables(body, adminUser) {
+  const rawBlocks = Array.isArray(body?.blocks) ? body.blocks : []
+  if (rawBlocks.length === 0) {
+    return errorResponse(422, 'VALIDATION_ERROR', 'Add at least one timetable block to validate.')
+  }
+  const conflicts = []
+  const validated = []
+  rawBlocks.forEach((block, index) => {
+    const { issues, normalized } = validateBlockFields(block, index)
+    if (issues.length > 0) {
+      conflicts.push(...issues)
+      return
+    }
+    const rowConflicts = findTimetableOverlaps(normalized, index, state.timetables, validated)
+    conflicts.push(...rowConflicts)
+    validated.push(normalized)
+  })
+  if (conflicts.length > 0 || body?.validate_only) {
+    return okResponse(200, { valid: conflicts.length === 0, conflicts, inserted_count: 0 })
+  }
+  validated.forEach((item) => {
+    state.timetables.push({
+      id: takeNextId(),
+      prof_id: item.prof.id,
+      day_of_week: item.dow,
+      start_time: item.start,
+      end_time: item.end,
+      block_type: item.blockType,
+      title: item.title,
+      room: item.room,
+      is_cancelled: false,
+      cancel_reason: null,
+      live_state: 'UPCOMING',
+      booked_slots_count: 0,
+    })
+  })
+  state.adminLogs.unshift({
+    id: takeNextId(),
+    admin_name: adminUser.full_name,
+    action: 'BULK_TIMETABLE',
+    target_name: `${validated.length} timetable block(s)`,
+    reason: 'Published validated semester timetable batch',
+    created_at: toUtcIso(),
+  })
+  return okResponse(200, { valid: true, conflicts: [], inserted_count: validated.length })
+}
+
 function handleAdminFacultyAction(profId, action, body, adminUser) {
   const prof = findProfessorById(profId)
   if (!prof) return errorResponse(404, 'NOT_FOUND', 'Faculty account not found.')
-  const reason = body?.reason || 'Department admin action'
-  if (action === 'approve' || action === 'reject') {
-    prof.approval_status = action === 'approve' ? 'APPROVED' : 'REJECTED'
+  const reason = body?.reason?.trim() || 'Department admin action'
+  if (action === 'approve') {
+    prof.approval_status = 'APPROVED'
+    state.facultyMeta[prof.id].status_subtitle = 'Verified — ready for office hours'
+    state.facultyMeta[prof.id].next_free_estimate = 'Not scheduled'
+  } else if (action === 'reject') {
+    prof.approval_status = 'REJECTED'
   } else if (action === 'leave') {
-    drainProfessorOnLeave(prof, body?.reason || 'Marked on leave by admin')
+    drainProfessorOnLeave(prof, body?.reason?.trim() || 'Marked on leave by admin')
   } else if (action === 'reset-queue') {
-    state.queueEntries
-      .filter((row) => row.prof_id === prof.id && NON_TERMINAL_QUEUE_STATUSES.has(row.status))
-      .forEach((row) => { row.status = 'CANCELLED' })
-    state.facultyMeta[prof.id].live_status = 'FREE'
+    forceClearProfessorQueue(prof, body?.reason?.trim() || 'Force-cleared stuck queue by admin')
   }
   state.adminLogs.unshift({
     id: takeNextId(),
     admin_name: adminUser.full_name,
-    action: action.toUpperCase(),
+    action: action.toUpperCase().replace('-', '_'),
     target_name: prof.full_name,
     reason,
     created_at: toUtcIso(),
   })
-  return okResponse(200, { professor: serializeFacultyCard(prof, adminUser) })
+  return okResponse(200, { professor: serializeAdminProfessor(prof, adminUser) })
 }
 
 function handleAdminStudentAction(studentId, action, body, adminUser) {
   const student = findUserById(studentId)
   if (!student || student.role !== 'STUDENT') return errorResponse(404, 'NOT_FOUND', 'Student not found.')
-  const reason = body?.reason || 'Repeated queue misuse'
+  const reason = body?.reason?.trim() || 'Repeated queue misuse'
   if (action === 'ban') {
     student.banned_until = addMinutesIso(Number(body?.duration_hours || 24) * 60)
     student.ban_reason = reason
@@ -1630,12 +1767,18 @@ function handleAdminStudentAction(studentId, action, body, adminUser) {
   state.adminLogs.unshift({
     id: takeNextId(),
     admin_name: adminUser.full_name,
-    action: action.toUpperCase(),
-    target_name: student.full_name,
-    reason: body?.reason || 'Updated by department admin',
+    action: action === 'ban' ? 'BAN_STUDENT' : 'UNBAN_STUDENT',
+    target_name: `${student.full_name}${student.roll_or_faculty_id ? ` (${student.roll_or_faculty_id})` : ''}`,
+    reason: body?.reason?.trim() || (action === 'ban' ? reason : 'Restriction/cooldown lifted by admin'),
     created_at: toUtcIso(),
   })
   return okResponse(200, { student })
+}
+
+function isStudentFlaggedOrCoolingDown(student) {
+  if (student.role !== 'STUDENT') return false
+  const hasActiveCooldown = Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > Date.now())
+  return student.consecutive_misses > 0 || Boolean(student.banned_until) || hasActiveCooldown
 }
 
 function handleAdminRoute(method, path, body, authToken) {
@@ -1646,16 +1789,17 @@ function handleAdminRoute(method, path, body, authToken) {
   if (method === 'GET' && path === '/api/admin/overview') {
     return okResponse(200, {
       pending_faculty: state.users.filter((u) => u.role === 'PROFESSOR' && u.approval_status === 'PENDING'),
-      professors: state.users.filter((u) => u.role === 'PROFESSOR' && u.approval_status === 'APPROVED').map((p) => serializeFacultyCard(p, auth.user)),
+      professors: state.users
+        .filter((u) => u.role === 'PROFESSOR' && u.approval_status === 'APPROVED')
+        .map((p) => serializeAdminProfessor(p, auth.user)),
       admin_logs: state.adminLogs,
     })
   }
   if (method === 'POST' && path === '/api/admin/timetables/bulk') {
-    const blocks = Array.isArray(body?.blocks) ? body.blocks : []
-    return okResponse(200, { valid: true, conflicts: [], inserted_count: body?.validate_only ? 0 : blocks.length })
+    return handleBulkTimetables(body, auth.user)
   }
   if (method === 'GET' && path === '/api/admin/flagged-students') {
-    return okResponse(200, { flagged_students: state.users.filter((u) => u.role === 'STUDENT' && (u.consecutive_misses > 0 || u.banned_until)) })
+    return okResponse(200, { flagged_students: state.users.filter(isStudentFlaggedOrCoolingDown) })
   }
   if (method === 'GET' && path === '/api/admin/settings') return okResponse(200, { settings: state.settings })
   if (method === 'PATCH' && path === '/api/admin/settings') {
@@ -1856,4 +2000,59 @@ export function mockSimulateUnreachableCall(profId = 10) {
   }
   target.is_student_reachable = false
   return serializeQueueEntry(target)
+}
+
+/* ---------------- USE_MOCK-only Admin & Public QR Scenario Simulators ---------------- */
+// Why: Strictly isolated behind USE_MOCK === true callers; never shipped against the live backend.
+export function mockToggleCabinAfterHours(profId = 10) {
+  const meta = state.facultyMeta[Number(profId)]
+  if (!meta) return null
+  meta.is_after_hours = !meta.is_after_hours
+  return meta.is_after_hours
+}
+
+export function mockSimulateStuckMeeting(profId = 13, minsAgo = 52) {
+  const id = Number(profId)
+  const prof = findProfessorById(id)
+  if (!prof) return null
+  let meeting = state.queueEntries.find((row) => row.prof_id === id && row.status === 'IN_MEETING')
+  if (!meeting) {
+    meeting = {
+      id: takeNextId(),
+      prof_id: id,
+      student_id: 2,
+      walkin_name: null,
+      walkin_roll: null,
+      is_walkin: false,
+      purpose: 'PROJECT_REVIEW',
+      purpose_note: 'Simulated stuck zombie session',
+      group_size: 1,
+      teammates: [],
+      status: 'IN_MEETING',
+      position: null,
+      priority_note: null,
+      is_student_reachable: true,
+      created_at: addMinutesIso(-minsAgo - 4),
+      called_at: addMinutesIso(-minsAgo - 2),
+      accept_expires_at: null,
+      accepted_at: addMinutesIso(-minsAgo - 1),
+      arrival_expires_at: null,
+      meeting_started_at: addMinutesIso(-minsAgo),
+      completed_at: null,
+    }
+    state.queueEntries.push(meeting)
+  } else {
+    meeting.meeting_started_at = addMinutesIso(-minsAgo)
+  }
+  state.facultyMeta[id].live_status = 'IN_MEETING'
+  state.facultyMeta[id].status_subtitle = 'Active meeting (unclosed session)'
+  return serializeAdminProfessor(prof, findUserById(99))
+}
+
+export function mockFlagStudentCooldown(studentId = 2) {
+  const student = findUserById(studentId)
+  if (!student || student.role !== 'STUDENT') return null
+  student.consecutive_misses = Math.max(2, student.consecutive_misses)
+  student.cooldown_until = addMinutesIso(COOLDOWN_MINUTES)
+  return student.cooldown_until
 }
