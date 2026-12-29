@@ -201,7 +201,7 @@ export function AddTimetableModal({ isOpen, defaultDay, defaultRoom, onClose }) 
   if (!isOpen) return null
   return (
     <div
-      className="fixed inset-0 z-[60] mx-auto flex max-w-md items-end justify-center bg-[#0C1719]/60 p-3 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] mx-auto flex max-w-md items-end justify-center bg-[#0C1719]/60 p-3 pb-4 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-block-title"

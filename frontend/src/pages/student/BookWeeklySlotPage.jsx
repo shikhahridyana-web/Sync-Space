@@ -159,7 +159,8 @@ function SlotPurposeStrip({ value, onChange }) {
         <span className="font-title text-title-sm text-light-text-primary dark:text-dark-text-primary">Visit Purpose</span>
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">Required</span>
       </div>
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5" role="radiogroup" aria-label="Slot visit purpose">
+      {/* Why: Wrap purpose chips so all 5 options remain visible at 375px with zero clipped edges. */}
+      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Slot visit purpose">
         {PURPOSE_OPTIONS.map((opt) => {
           const active = value === opt.value
           return (

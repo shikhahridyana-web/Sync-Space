@@ -1,4 +1,5 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell.jsx'
 import {
   AuthenticatedGateRoute,
@@ -64,56 +65,80 @@ function AdminSyncLayout() {
   )
 }
 
-function ProfessorTabbedShell() {
-  return <AppShell topSlot={<ActiveMeetingBar stickyTopClass="top-[84px]" />} />
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    // Why: Reset scroll on SPA route transitions so new tabs never load tucked beneath the sticky header.
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [pathname])
+  return null
 }
+
+function ProfessorTabbedShell() {
+  return <AppShell topSlot={<ActiveMeetingBar tuckUnderHeader />} />
+}
+
+const STUDENT_ROUTES = (
+  <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
+    <Route element={<StudentSyncLayout />}>
+      <Route element={<AppShell />}>
+        <Route path="/student" element={<StudentDashboardPage />} />
+        <Route path="/student/directory" element={<FacultyDirectoryPage />} />
+        <Route path="/student/queues" element={<ActiveQueuesPage />} />
+        <Route path="/student/settings" element={<StudentSettingsPage />} />
+      </Route>
+      <Route path="/student/join/:profId" element={<JoinQueuePage />} />
+      <Route path="/student/book/:profId" element={<BookWeeklySlotPage />} />
+      <Route path="/student/session/:entryId" element={<LiveSessionPage />} />
+    </Route>
+  </Route>
+)
+
+const PROFESSOR_ROUTES = (
+  <Route element={<RequireRole allowedRoles={['PROFESSOR']} />}>
+    <Route element={<ProfessorSyncLayout />}>
+      <Route element={<ProfessorTabbedShell />}>
+        <Route path="/professor" element={<ProfDashboardPage />} />
+        <Route path="/professor/queue" element={<QueueMonitorPage />} />
+        <Route path="/professor/timetable" element={<ProfTimetablePage />} />
+        <Route path="/professor/settings" element={<ProfSettingsPage />} />
+      </Route>
+      <Route path="/professor/override" element={<ManualOverridePage />} />
+      <Route path="/professor/walk-in" element={<AddWalkInPage />} />
+      <Route path="/professor/meeting" element={<ActiveMeetingPage />} />
+      <Route path="/professor/widget" element={<ProfQuickWidgetPage />} />
+    </Route>
+  </Route>
+)
+
+const ADMIN_ROUTES = (
+  <Route element={<RequireRole allowedRoles={['ADMIN']} />}>
+    <Route element={<AdminSyncLayout />}>
+      <Route element={<AppShell />}>
+        <Route path="/admin" element={<AdminOverridesPage />} />
+        <Route path="/admin/moderation" element={<AdminTimetablesModPage />} />
+        <Route path="/admin/settings" element={<AdminSettingsPage />} />
+      </Route>
+    </Route>
+  </Route>
+)
 
 export default function App() {
   return (
-    <Routes>
-      {/* Zero-install public Cabin Door QR route — never blocked by auth guards */}
-      <Route path="/cabin/:profId" element={<CabinDoorQrPage />} />
-      <Route path="/login" element={<PublicOnlyRoute><SignInPage /></PublicOnlyRoute>} />
-      <Route path="/pending-approval" element={<AuthenticatedGateRoute><PendingApprovalPage /></AuthenticatedGateRoute>} />
-      <Route path="/restricted" element={<AuthenticatedGateRoute><AccountRestrictedPage /></AuthenticatedGateRoute>} />
-      <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
-        <Route element={<StudentSyncLayout />}>
-          <Route element={<AppShell />}>
-            <Route path="/student" element={<StudentDashboardPage />} />
-            <Route path="/student/directory" element={<FacultyDirectoryPage />} />
-            <Route path="/student/queues" element={<ActiveQueuesPage />} />
-            <Route path="/student/settings" element={<StudentSettingsPage />} />
-          </Route>
-          <Route path="/student/join/:profId" element={<JoinQueuePage />} />
-          <Route path="/student/book/:profId" element={<BookWeeklySlotPage />} />
-          <Route path="/student/session/:entryId" element={<LiveSessionPage />} />
-        </Route>
-      </Route>
-      <Route element={<RequireRole allowedRoles={['PROFESSOR']} />}>
-        <Route element={<ProfessorSyncLayout />}>
-          <Route element={<ProfessorTabbedShell />}>
-            <Route path="/professor" element={<ProfDashboardPage />} />
-            <Route path="/professor/queue" element={<QueueMonitorPage />} />
-            <Route path="/professor/timetable" element={<ProfTimetablePage />} />
-            <Route path="/professor/settings" element={<ProfSettingsPage />} />
-          </Route>
-          <Route path="/professor/override" element={<ManualOverridePage />} />
-          <Route path="/professor/walk-in" element={<AddWalkInPage />} />
-          <Route path="/professor/meeting" element={<ActiveMeetingPage />} />
-          <Route path="/professor/widget" element={<ProfQuickWidgetPage />} />
-        </Route>
-      </Route>
-      <Route element={<RequireRole allowedRoles={['ADMIN']} />}>
-        <Route element={<AdminSyncLayout />}>
-          <Route element={<AppShell />}>
-            <Route path="/admin" element={<AdminOverridesPage />} />
-            <Route path="/admin/moderation" element={<AdminTimetablesModPage />} />
-            <Route path="/admin/settings" element={<AdminSettingsPage />} />
-          </Route>
-        </Route>
-      </Route>
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="*" element={<RootRedirect />} />
-    </Routes>
+    <>
+      <ScrollToTop />
+      <Routes>
+        {/* Zero-install public Cabin Door QR route — never blocked by auth guards */}
+        <Route path="/cabin/:profId" element={<CabinDoorQrPage />} />
+        <Route path="/login" element={<PublicOnlyRoute><SignInPage /></PublicOnlyRoute>} />
+        <Route path="/pending-approval" element={<AuthenticatedGateRoute><PendingApprovalPage /></AuthenticatedGateRoute>} />
+        <Route path="/restricted" element={<AuthenticatedGateRoute><AccountRestrictedPage /></AuthenticatedGateRoute>} />
+        {STUDENT_ROUTES}
+        {PROFESSOR_ROUTES}
+        {ADMIN_ROUTES}
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="*" element={<RootRedirect />} />
+      </Routes>
+    </>
   )
 }

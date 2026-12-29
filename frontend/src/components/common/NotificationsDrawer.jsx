@@ -150,7 +150,7 @@ function NotificationsHeader({ hasUnread, onMarkAll, onClose }) {
           type="button"
           onClick={onClose}
           aria-label="Close notifications"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-light-text-secondary hover:bg-light-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface-subtle"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-light-text-secondary hover:bg-light-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface-subtle"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
@@ -173,8 +173,9 @@ export function NotificationsDrawer({ isOpen, onClose }) {
   if (!isOpen) return null
 
   return (
+    // Why: Use z-[60] so the drawer scrim dims the z-50 BottomNavBar just like all other modals.
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md items-start justify-center bg-[#0C1719]/60 p-4 pt-16"
+      className="fixed inset-0 z-[60] mx-auto flex max-w-md items-start justify-center bg-[#0C1719]/60 p-4 pt-16"
       role="dialog"
       aria-modal="true"
       aria-label="Notifications"

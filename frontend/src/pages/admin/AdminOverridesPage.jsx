@@ -101,8 +101,9 @@ function OverridesPageHeader({ department, pendingCount }) {
       <h1 className="font-headline text-headline-md truncate text-light-text-primary dark:text-dark-text-primary">
         {dept} Department Admin
       </h1>
+      {/* Why: Keep badge label concise so 'CSE Department Admin' never truncates beside it at 375px. */}
       <span className="shrink-0 whitespace-nowrap rounded-full bg-light-accent-warm-subtle px-2.5 py-1 font-label text-label-sm text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">
-        {pendingCount} Pending Approvals
+        {pendingCount} Pending
       </span>
     </section>
   )

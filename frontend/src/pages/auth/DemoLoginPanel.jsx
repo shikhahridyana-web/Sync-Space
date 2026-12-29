@@ -75,7 +75,7 @@ export function DemoLoginPanel({ isSubmitting, activeDemoRole, onDemoLogin }) {
         <h2 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
           Quick Judge Demo
         </h2>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-light-surface-subtle px-2 py-0.5 font-mono text-mono-code text-light-text-secondary dark:bg-dark-surface-subtle dark:text-dark-text-secondary">
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-light-border-subtle bg-light-surface-subtle px-2 py-0.5 font-mono text-mono-code text-light-text-secondary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-primary">
           No password
         </span>
       </div>

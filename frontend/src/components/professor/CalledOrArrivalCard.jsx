@@ -16,7 +16,10 @@ function UnreachableCard({ entry, busy, onSkip, onRemove }) {
         </div>
         <QueueStatusBadge status="UNREACHABLE" />
       </div>
-      <PurposeGroupTag purpose={entry.purpose} groupSize={entry.group_size} />
+      {/* Why: Wrap PurposeGroupTag so the flex-col parent does not stretch the pill to full card width. */}
+      <div>
+        <PurposeGroupTag purpose={entry.purpose} groupSize={entry.group_size} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"

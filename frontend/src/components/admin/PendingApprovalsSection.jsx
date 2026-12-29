@@ -37,11 +37,15 @@ function PendingFacultyCard({ prof, isActionPending, activeApproval, onApprove, 
         <h3 className="font-title text-title-sm truncate text-light-text-primary dark:text-dark-text-primary">
           {prof.full_name}
         </h3>
+        {/* Why: Keep Cabin code on its own line so long faculty emails never clip room digits on 375px screens. */}
         <p className="font-mono text-mono-code mt-0.5 truncate text-light-text-secondary dark:text-dark-text-secondary">
-          {prof.email} · Cabin {prof.cabin_number || 'TBD'}
+          {prof.email}
+        </p>
+        <p className="font-mono text-mono-code mt-0.5 text-light-primary dark:text-dark-primary">
+          Cabin {prof.cabin_number || 'TBD'}
         </p>
         {prof.designation && (
-          <p className="font-body text-body-sm truncate text-light-text-secondary dark:text-dark-text-secondary">
+          <p className="font-body text-body-sm mt-0.5 line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
             {prof.designation} · {prof.department}
           </p>
         )}

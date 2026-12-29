@@ -85,6 +85,8 @@ function FacultySearchInput({ value, onChange }) {
         aria-hidden="true"
       />
       <input
+        id="admin-faculty-search"
+        name="admin_faculty_search"
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}

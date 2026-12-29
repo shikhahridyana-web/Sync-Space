@@ -47,9 +47,11 @@ function WaveCrestIndicator({ roleConfig, activeIndex, tabCount, isSwelling }) {
       style={{ transform: `translateX(${activeIndex * 100}%)` }}
       aria-hidden="true"
     >
+      {/* Why: Clamp crest width inside edge tabs at 375px while xMidYMax keeps the base flush on the nav border. */}
       <svg
-        className={`wave-crest-svg h-[24px] w-[112px] overflow-visible ${isSwelling ? 'is-swelling' : ''}`}
+        className={`wave-crest-svg h-[24px] w-[112px] max-w-full overflow-visible ${isSwelling ? 'is-swelling' : ''}`}
         viewBox="0 0 112 24"
+        preserveAspectRatio="xMidYMax meet"
         fill="none"
       >
         <defs>
@@ -82,7 +84,7 @@ function NavTabButton({ tab, isActive, roleConfig, onSelect }) {
       role="tab"
       aria-selected={isActive}
       onClick={() => onSelect(tab.path)}
-      className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 ${roleConfig.focusRingClass}`}
+      className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ${roleConfig.focusRingClass}`}
     >
       <span
         className={`flex items-center justify-center rounded-full transition-all duration-[420ms] [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] ${iconWrapClass}`}

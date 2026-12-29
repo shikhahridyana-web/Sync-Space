@@ -21,7 +21,7 @@ function AdminIdentityCard({ user }) {
         <h1 className="font-headline text-headline-md truncate text-light-text-primary dark:text-dark-text-primary">
           {user?.full_name}
         </h1>
-        <p className="font-body text-body-sm mt-0.5 truncate text-light-text-secondary dark:text-dark-text-secondary">
+        <p className="font-body text-body-sm mt-0.5 line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
           {user?.designation || 'Department Admin'} · {user?.department}
         </p>
         <span className="mt-1.5 inline-block whitespace-nowrap rounded-full bg-light-accent-warm-subtle px-2.5 py-0.5 font-mono text-mono-code text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">

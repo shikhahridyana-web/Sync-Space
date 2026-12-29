@@ -32,7 +32,8 @@ function StudentModerationBadge({ student, banRemaining }) {
   const hasCooldown = Boolean(student.cooldown_until && Date.parse(student.cooldown_until) > getServerNowMs())
   if (banRemaining) {
     return (
-      <span className="shrink-0 whitespace-nowrap rounded-full border border-light-border-subtle bg-light-surface-subtle px-2.5 py-1 font-mono text-[11px] font-medium text-light-text-secondary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary">
+      /* Why: Use destructive token pair in Dark mode so active ban badges stay crisp against dark cards. */
+      <span className="shrink-0 whitespace-nowrap rounded-full bg-light-destructive-subtle px-2.5 py-1 font-mono text-[11px] font-medium text-light-destructive dark:bg-dark-destructive-subtle dark:text-dark-accent-warm-fg">
         Banned · {banRemaining}
       </span>
     )
@@ -55,6 +56,8 @@ function BanDurationControls({ student, durationHours, busy, onChangeDuration, o
   return (
     <div className="flex items-center gap-2">
       <select
+        id={`ban-duration-${student.id}`}
+        name={`ban_duration_${student.id}`}
         aria-label={`Ban duration for ${student.full_name}`}
         value={durationHours}
         onChange={(e) => onChangeDuration(Number(e.target.value))}

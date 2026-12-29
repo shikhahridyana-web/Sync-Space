@@ -40,22 +40,26 @@ function AuditAlertsToggleRow({ enabled, onToggle }) {
 function TimeWindowFields({ draft, onUpdate }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 py-3">
-      <label className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-campus-hours-start" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Campus Start
         </span>
         <input
+          id="admin-campus-hours-start"
+          name="campus_hours_start"
           type="time"
           value={draft.campus_hours_start}
           onChange={(e) => onUpdate('campus_hours_start', e.target.value)}
           className={INPUT_CLASS}
         />
       </label>
-      <label className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-campus-hours-end" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Campus End
         </span>
         <input
+          id="admin-campus-hours-end"
+          name="campus_hours_end"
           type="time"
           value={draft.campus_hours_end}
           onChange={(e) => onUpdate('campus_hours_end', e.target.value)}
@@ -69,11 +73,13 @@ function TimeWindowFields({ draft, onUpdate }) {
 function QuotaFields({ draft, onUpdate }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 py-3">
-      <label className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-max-active-queues" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Max Queues / Student
         </span>
         <input
+          id="admin-max-active-queues"
+          name="max_active_queues_per_student"
           type="number"
           min={1}
           max={5}
@@ -82,11 +88,13 @@ function QuotaFields({ draft, onUpdate }) {
           className={INPUT_CLASS}
         />
       </label>
-      <label className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-missed-cooldown" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Cooldown (mins)
         </span>
         <input
+          id="admin-missed-cooldown"
+          name="missed_turn_cooldown_mins"
           type="number"
           min={1}
           max={120}

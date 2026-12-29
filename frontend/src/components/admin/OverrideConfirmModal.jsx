@@ -26,11 +26,13 @@ function ModalHeader({ title, onClose, disabled }) {
 
 function AuditReasonField({ reason, placeholder, onChange }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label htmlFor="override-audit-reason" className="flex flex-col gap-1.5">
       <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
         Reason (required for audit log)
       </span>
       <textarea
+        id="override-audit-reason"
+        name="audit_reason"
         rows={3}
         required
         value={reason}

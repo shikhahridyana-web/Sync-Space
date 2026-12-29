@@ -34,18 +34,23 @@ function RowHeader({ index, onRemove }) {
   )
 }
 
-function CourseRoomFields({ row, onUpdate }) {
+function CourseRoomFields({ row, index, onUpdate }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
+    /* Why: Allocate wider share to Block Title with a concise placeholder so 375px viewports never clip mid-letter. */
+    <div className="grid grid-cols-[1.5fr_1fr] gap-2">
       <input
+        id={`bulk-title-${index}`}
+        name={`title_${index}`}
         type="text"
         aria-label="Block title"
-        placeholder="Course / Office Hours"
+        placeholder="Course / Title"
         value={row.title}
         onChange={(e) => onUpdate('title', e.target.value)}
         className={INPUT_CLASS}
       />
       <input
+        id={`bulk-room-${index}`}
+        name={`room_${index}`}
         type="text"
         aria-label="Room or cabin"
         placeholder="AB1-312"
@@ -57,11 +62,13 @@ function CourseRoomFields({ row, onUpdate }) {
   )
 }
 
-function DayTypeFields({ row, onUpdate }) {
+function DayTypeFields({ row, index, onUpdate }) {
   const hasValidDow = Number.isInteger(row.day_of_week) && row.day_of_week >= 0 && row.day_of_week <= 6
   return (
     <div className="grid grid-cols-2 gap-2">
       <select
+        id={`bulk-day-${index}`}
+        name={`day_of_week_${index}`}
         aria-label="Day of week"
         value={hasValidDow ? row.day_of_week : ''}
         onChange={(e) => onUpdate('day_of_week', e.target.value === '' ? null : Number(e.target.value))}
@@ -73,6 +80,8 @@ function DayTypeFields({ row, onUpdate }) {
         ))}
       </select>
       <select
+        id={`bulk-type-${index}`}
+        name={`block_type_${index}`}
         aria-label="Block type"
         value={row.block_type}
         onChange={(e) => onUpdate('block_type', e.target.value)}
@@ -86,10 +95,12 @@ function DayTypeFields({ row, onUpdate }) {
   )
 }
 
-function TimeRangeFields({ row, onUpdate }) {
+function TimeRangeFields({ row, index, onUpdate }) {
   return (
     <div className="grid grid-cols-2 gap-2">
       <input
+        id={`bulk-start-${index}`}
+        name={`start_time_${index}`}
         type="time"
         aria-label="Start time"
         value={toHm(row.start_time)}
@@ -97,6 +108,8 @@ function TimeRangeFields({ row, onUpdate }) {
         className={`${INPUT_CLASS} font-mono`}
       />
       <input
+        id={`bulk-end-${index}`}
+        name={`end_time_${index}`}
         type="time"
         aria-label="End time"
         value={toHm(row.end_time)}
@@ -113,6 +126,8 @@ function TimetableRowEditor({ row, index, onChange, onRemove }) {
     <div className="flex flex-col gap-2 rounded-md border border-light-border-subtle bg-light-surface-subtle p-3 dark:border-dark-border-subtle dark:bg-dark-surface-subtle">
       <RowHeader index={index} onRemove={onRemove} />
       <input
+        id={`bulk-email-${index}`}
+        name={`prof_email_${index}`}
         type="email"
         aria-label="Faculty email"
         placeholder="prof@syncspace.demo"
@@ -120,9 +135,9 @@ function TimetableRowEditor({ row, index, onChange, onRemove }) {
         onChange={(e) => onUpdate('prof_email', e.target.value)}
         className={INPUT_CLASS}
       />
-      <CourseRoomFields row={row} onUpdate={onUpdate} />
-      <DayTypeFields row={row} onUpdate={onUpdate} />
-      <TimeRangeFields row={row} onUpdate={onUpdate} />
+      <CourseRoomFields row={row} index={index} onUpdate={onUpdate} />
+      <DayTypeFields row={row} index={index} onUpdate={onUpdate} />
+      <TimeRangeFields row={row} index={index} onUpdate={onUpdate} />
     </div>
   )
 }
@@ -151,6 +166,8 @@ function UploadDropzone({ fileInputRef, onFileSelected, onLoadSample }) {
     <div className="flex flex-col gap-1.5">
       <input
         ref={fileInputRef}
+        id="bulk-timetable-file"
+        name="timetable_file"
         type="file"
         accept=".csv,.json,text/csv,application/json"
         className="hidden"

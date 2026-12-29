@@ -9,7 +9,7 @@ export function JoinQueueModal({ professor, onClose, onJoined }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md items-end justify-center bg-[#0C1719]/60 p-3 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 mx-auto flex max-w-md items-end justify-center bg-[#0C1719]/60 p-3 pb-4 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="join-queue-modal-title"
@@ -31,7 +31,7 @@ export function JoinQueueModal({ professor, onClose, onJoined }) {
             type="button"
             onClick={onClose}
             aria-label="Close join queue modal"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-light-text-secondary hover:bg-black/5 dark:text-dark-text-secondary dark:hover:bg-white/10"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-light-text-secondary hover:bg-black/5 dark:text-dark-text-secondary dark:hover:bg-white/10"
           >
             <X className="h-5 w-5" strokeWidth={1.75} />
           </button>

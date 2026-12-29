@@ -120,7 +120,7 @@ export function WaitingQueueRow({
         type="button"
         disabled={!canCall || busy}
         onClick={onCall}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface px-3 font-label text-label-sm text-light-primary hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-surface-subtle"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-light-border-strong bg-light-surface px-3 font-label text-label-sm text-light-primary hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:border-light-border-subtle disabled:bg-light-surface-subtle disabled:text-light-text-secondary disabled:opacity-80 dark:border-dark-border-strong dark:bg-dark-surface dark:text-dark-primary dark:hover:bg-dark-surface-subtle dark:disabled:border-dark-border-subtle dark:disabled:bg-dark-surface-subtle dark:disabled:text-dark-text-secondary"
       >
         <PhoneCall className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         {entry.is_walkin ? 'Call Walk-In' : 'Call Student'}

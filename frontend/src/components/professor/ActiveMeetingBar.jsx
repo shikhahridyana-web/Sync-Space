@@ -65,24 +65,33 @@ function MeetingBarTimerButton({ formatted, studentName, zombieActive, collision
   )
 }
 
+function getBarPositionClass({ tuckUnderHeader, wakingServer, stickyTopClass }) {
+  // Why: Drop sticky -mt-5 canopy tuck while ColdStartBanner is visible so the two z-30 bars never overlap.
+  if (tuckUnderHeader && wakingServer) return 'py-1.5'
+  if (tuckUnderHeader) return 'sticky top-[64px] -mt-5 pt-[22px] pb-1.5'
+  return `sticky ${stickyTopClass} py-1.5`
+}
+
 /**
  * Persistent top bar across all /professor/* routes whenever a meeting is IN_MEETING.
  */
-export function ActiveMeetingBar({ stickyTopClass = 'top-[84px]' }) {
+export function ActiveMeetingBar({ stickyTopClass = 'top-[84px]', tuckUnderHeader = false }) {
   const { active_meeting: meeting, zombieNudgeActive, classCollisionWarning, refreshAll } =
     useProfessorSync()
+  const { wakingServer } = useToast()
   const navigate = useNavigate()
   // Why: Drive elapsed duration from server-UTC offset so lagging phone clocks never skew active timers.
   const { formatted } = useServerElapsed(meeting?.meeting_started_at)
   const { ending, handleQuickEnd } = useQuickEndMeeting(meeting, refreshAll)
 
   if (!meeting) return null
+  const positionClass = getBarPositionClass({ tuckUnderHeader, wakingServer, stickyTopClass })
 
   return (
     <div
       role="region"
       aria-label="Active meeting timer"
-      className={`sticky ${stickyTopClass} z-30 flex min-h-[52px] items-center justify-between gap-2 border-b border-white/15 px-3 py-1.5 text-white`}
+      className={`${positionClass} z-30 flex min-h-[52px] items-center justify-between gap-2 border-b border-white/15 px-3 text-white`}
       style={{ background: 'linear-gradient(135deg, #082428 0%, #0D3237 100%)' }}
     >
       <MeetingBarTimerButton
