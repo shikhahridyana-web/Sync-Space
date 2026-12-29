@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0F666C" />
+    <meta
+      name="description"
+      content="SyncSpace — Real-time faculty availability, smart office-hour queues, and scheduled meetings."
+    />
+    <title>SyncSpace</title>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      // Apply saved dark-mode class before React mounts to prevent a white flash (FOUC) on reload.
+      try {
+        var savedTheme = window.localStorage.getItem('syncspace_theme');
+        if (savedTheme === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_err) {
+        // Ignore storage restrictions (e.g., private browsing) and fall back to default Light mode.
+      }
+    </script>
+  </head>
+  <body class="bg-light-canvas text-light-text-primary dark:bg-dark-canvas dark:text-dark-text-primary antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

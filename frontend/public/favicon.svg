@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SyncSpace">
+  <rect width="64" height="64" rx="16" fill="#0F666C" />
+  <rect x="8" y="8" width="48" height="48" rx="12" fill="#F5FAF8" />
+  <rect
+    x="21"
+    y="19"
+    width="22"
+    height="28"
+    fill="#D3ECEA"
+    stroke="#0F666C"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M21 47V19l13 4.5v23.5H21Z"
+    fill="#F5FAF8"
+    stroke="#0F666C"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+  <path d="M16 47h32" stroke="#0F666C" stroke-width="3.2" stroke-linecap="round" />
+  <circle cx="43" cy="19" r="5" fill="#E8623A" stroke="#F5FAF8" stroke-width="2.5" />
+</svg>
