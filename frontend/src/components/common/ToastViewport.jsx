@@ -79,7 +79,8 @@ export function ToastViewport() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-[96px] left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4">
+    // Why: Keep toast alerts above z-50 modals so 409/410/429 feedback stays visible while a modal is open.
+    <div className="pointer-events-none fixed bottom-[96px] left-1/2 z-[70] flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4">
       {toasts.map((toast) => (
         <ToastBanner key={toast.id} toast={toast} onDismiss={dismissToast} />
       ))}

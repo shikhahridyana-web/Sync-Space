@@ -21,6 +21,13 @@ const NON_TERMINAL_QUEUE_STATUSES = new Set([
   'PAUSED',
 ])
 const UNAVAILABLE_STATUSES = new Set(['IN_CLASS', 'BUSY', 'ON_LEAVE', 'OFFLINE'])
+const VALID_PURPOSES = new Set(['SIGNATURE', 'DOUBT', 'PROJECT_REVIEW', 'GRADE_QUERY', 'OTHER'])
+const DEPT_ALIAS_MAP = {
+  cse: 'computer science',
+  ece: 'electronics',
+  ee: 'electrical',
+  me: 'mechanical',
+}
 
 function toUtcIso(timestampMs = Date.now()) {
   // Why: Trim milliseconds so mock timestamps match docs/API_SPEC.md ISO-8601 UTC format verbatim.
@@ -318,6 +325,18 @@ const SEED_SLOT_SPECS = [
   { id: 307, prof_id: 11, day_offset: 4, start_time: '16:00:00', end_time: '16:30:00' },
   { id: 308, prof_id: 12, day_offset: 2, start_time: '11:00:00', end_time: '11:30:00' },
   { id: 309, prof_id: 12, day_offset: 1, start_time: '11:00:00', end_time: '11:30:00' },
+  {
+    id: 310,
+    prof_id: 13,
+    day_offset: -1,
+    start_time: '16:00:00',
+    end_time: '16:30:00',
+    status: 'CANCELLED_BY_FACULTY',
+    booked_by_student_id: 1,
+    purpose: 'PROJECT_REVIEW',
+    purpose_note: 'Lab evaluation review',
+    cancel_reason: 'Cancelled — Prof. On Leave',
+  },
 ]
 
 const SEED_QUEUE_SPECS = [
@@ -874,16 +893,22 @@ function filterFacultyList(query, viewerUser) {
     .map((prof) => serializeFacultyCard(prof, viewerUser))
 
   if (query?.search) {
-    const needle = String(query.search).toLowerCase()
-    list = list.filter(
-      (item) =>
-        item.full_name.toLowerCase().includes(needle) ||
-        String(item.cabin_number || '').toLowerCase().includes(needle),
-    )
+    const rawNeedle = String(query.search).toLowerCase().trim()
+    const expandedNeedle = DEPT_ALIAS_MAP[rawNeedle] || rawNeedle
+    list = list.filter((item) => {
+      const dept = item.department.toLowerCase()
+      return (
+        item.full_name.toLowerCase().includes(rawNeedle) ||
+        String(item.cabin_number || '').toLowerCase().includes(rawNeedle) ||
+        dept.includes(rawNeedle) ||
+        dept.includes(expandedNeedle)
+      )
+    })
   }
   if (query?.department) {
-    const dept = String(query.department).toLowerCase()
-    list = list.filter((item) => item.department.toLowerCase().includes(dept))
+    const rawDept = String(query.department).toLowerCase().trim()
+    const expandedDept = DEPT_ALIAS_MAP[rawDept] || rawDept
+    list = list.filter((item) => item.department.toLowerCase().includes(expandedDept))
   }
   if (query?.status) list = list.filter((item) => item.live_status === query.status)
   if (query?.queue_open === 'true' || query?.queue_open === true) {
@@ -1080,6 +1105,13 @@ function buildNewQueueEntry(profId, studentId, body, position) {
 function handleQueueJoin(body, authToken) {
   const auth = requireActiveStudent(authToken, true)
   if (auth.error) return auth.error
+  if (!body?.purpose || !VALID_PURPOSES.has(body.purpose)) {
+    return errorResponse(422, 'VALIDATION_ERROR', 'Select a valid visit purpose before joining.')
+  }
+  const groupSize = Number(body?.group_size ?? 1)
+  if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 8) {
+    return errorResponse(422, 'VALIDATION_ERROR', 'Group size must be between 1 and 8.')
+  }
   const prof = findProfessorById(body?.prof_id)
   if (!prof) return errorResponse(404, 'NOT_FOUND', 'Professor not found.')
 
@@ -1370,6 +1402,12 @@ function handleCancelSlot(slotId, body, authToken) {
   if (auth.error) return auth.error
   const slot = state.slots.find((row) => row.id === Number(slotId))
   if (!slot) return errorResponse(404, 'NOT_FOUND', 'Slot not found.')
+  if (auth.user.role === 'STUDENT' && slot.booked_by_student_id !== auth.user.id) {
+    return errorResponse(403, 'ROLE_FORBIDDEN', 'You can only cancel your own booked slot.')
+  }
+  if (slot.status !== 'BOOKED') {
+    return errorResponse(409, 'SLOT_NOT_BOOKED', 'This slot is no longer active.')
+  }
   slot.status =
     auth.user.role === 'PROFESSOR' || auth.user.role === 'ADMIN'
       ? 'CANCELLED_BY_FACULTY'
@@ -1592,4 +1630,109 @@ export function dispatchMockRequest({ method, path, query = {}, body = null, aut
     handleNotificationRoute(method, path, authToken) ||
     handleAdminRoute(method, path, body, authToken)
   return result || errorResponse(404, 'NOT_FOUND', `Mock route not implemented: ${method} ${path}`)
+}
+
+/* ---------------- USE_MOCK-only Student Scenario Simulators ---------------- */
+// Why: Kept separate from api.js routes so live production builds never ship or call simulator hooks.
+export function mockTriggerUrgentCall(studentId = 1) {
+  const target = state.queueEntries.find(
+    (entry) => entry.student_id === Number(studentId) && entry.status === 'WAITING',
+  )
+  if (!target) return null
+  target.status = 'CALLED'
+  target.called_at = toUtcIso()
+  target.accept_expires_at = toUtcIso(Date.now() + ACCEPT_WINDOW_SEC * 1000)
+  repackProfessorQueue(target.prof_id)
+  pushNotification(studentId, 'CALL_IN', 'Your turn now', 'Please accept within 2 minutes.')
+  return serializeQueueEntry(target)
+}
+
+export function mockExpireActiveCall(studentId = 1) {
+  const target = state.queueEntries.find(
+    (entry) => entry.student_id === Number(studentId) && entry.status === 'CALLED',
+  )
+  if (!target) return null
+  target.accept_expires_at = toUtcIso(Date.now() - 10 * 1000)
+  return serializeQueueEntry(target)
+}
+
+export function mockSimulateProfBusyDuringCall(studentId = 1) {
+  const target = state.queueEntries.find(
+    (entry) => entry.student_id === Number(studentId) && entry.status === 'CALLED',
+  )
+  if (!target) return null
+  const meta = state.facultyMeta[target.prof_id]
+  meta.live_status = 'BUSY'
+  meta.override_reason = 'Urgent department phone call'
+  meta.status_subtitle = meta.override_reason
+  return serializeQueueEntry(target)
+}
+
+export function mockSimulateSecondOpenQueue(studentId = 1) {
+  const backupProf = findProfessorById(13)
+  if (!backupProf) return null
+  backupProf.queue_mode = 'OPEN'
+  state.facultyMeta[13].live_status = 'FREE'
+  state.facultyMeta[13].status_subtitle = 'Extra office hours (mock demo)'
+  state.facultyMeta[13].override_expires_at = null
+  state.facultyMeta[13].override_reason = null
+  // Also make Prof. Ananya Sen open so user can test attempting a 3rd join (409 QUEUE_CAP_EXCEEDED).
+  const thirdProf = findProfessorById(11)
+  if (thirdProf) {
+    thirdProf.queue_mode = 'OPEN'
+    state.facultyMeta[11].live_status = 'FREE'
+    state.facultyMeta[11].status_subtitle = 'Office hours open (mock demo)'
+  }
+  const existing = state.queueEntries.find(
+    (entry) =>
+      entry.student_id === Number(studentId) &&
+      entry.prof_id === 13 &&
+      NON_TERMINAL_QUEUE_STATUSES.has(entry.status),
+  )
+  if (existing) return serializeQueueEntry(existing)
+  const waitingCount = state.queueEntries.filter((e) => e.prof_id === 13 && e.status === 'WAITING').length
+  const entry = buildNewQueueEntry(
+    13,
+    Number(studentId),
+    { purpose: 'SIGNATURE', purpose_note: 'Bonus lab form', group_size: 1, teammates: [] },
+    waitingCount + 1,
+  )
+  state.queueEntries.push(entry)
+  return serializeQueueEntry(entry)
+}
+
+export function mockSimulatePriorityReorder(studentId = 1) {
+  const target = state.queueEntries.find(
+    (entry) => entry.student_id === Number(studentId) && entry.status === 'WAITING',
+  )
+  if (!target) return null
+  target.priority_note = 'Order updated by faculty — Walk-in added ahead'
+  pushNotification(studentId, 'QUEUE_REORDERED', 'Queue updated', target.priority_note)
+  return serializeQueueEntry(target)
+}
+
+export function mockSimulateSlotTaken(slotId) {
+  const slot = state.slots.find((row) => row.id === Number(slotId))
+  if (!slot || slot.status !== 'OPEN') return null
+  slot.status = 'BOOKED'
+  slot.booked_by_student_id = 2
+  slot.purpose = 'DOUBT'
+  slot.purpose_note = 'Booked concurrently by another student'
+  return serializeSlot(slot, findUserById(1))
+}
+
+export function mockSimulateCooldown(studentId = 1) {
+  const student = findUserById(studentId)
+  if (!student) return null
+  student.consecutive_misses = 2
+  student.cooldown_until = addMinutesIso(COOLDOWN_MINUTES)
+  return student.cooldown_until
+}
+
+export function mockClearCooldown(studentId = 1) {
+  const student = findUserById(studentId)
+  if (!student) return null
+  student.consecutive_misses = 0
+  student.cooldown_until = null
+  return true
 }

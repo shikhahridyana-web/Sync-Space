@@ -25,13 +25,18 @@ function ThemeChoiceButton({ label, active, icon: Icon, onClick }) {
 /**
  * Reusable dual-option Light/Dark toggle enforcing docs/DESIGN.md high-contrast rules.
  */
-export function ThemeSwitcher() {
+export function ThemeSwitcher({ onSelectTheme = null }) {
   const { isDark, setTheme } = useTheme()
+
+  const handleSelect = (nextTheme) => {
+    setTheme(nextTheme)
+    if (onSelectTheme) onSelectTheme(nextTheme)
+  }
 
   return (
     <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Theme mode">
-      <ThemeChoiceButton label="Light" active={!isDark} icon={Sun} onClick={() => setTheme('light')} />
-      <ThemeChoiceButton label="Dark" active={isDark} icon={Moon} onClick={() => setTheme('dark')} />
+      <ThemeChoiceButton label="Light" active={!isDark} icon={Sun} onClick={() => handleSelect('light')} />
+      <ThemeChoiceButton label="Dark" active={isDark} icon={Moon} onClick={() => handleSelect('dark')} />
     </div>
   )
 }

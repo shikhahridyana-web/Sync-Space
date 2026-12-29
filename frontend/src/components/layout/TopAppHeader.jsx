@@ -1,10 +1,11 @@
 import { Bell, Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useTheme } from '../../context/ThemeContext.jsx'
-import { useToast } from '../../context/ToastContext.jsx'
 import { getRoleConfig } from '../../utils/roleRouting.js'
 import { BrandMark } from '../common/BrandMark.jsx'
+import { NotificationsDrawer } from '../common/NotificationsDrawer.jsx'
 
 function HeaderThemeToggle() {
   const { isDark, toggleTheme } = useTheme()
@@ -93,28 +94,26 @@ function HeaderBrandLink({ roleConfig, onNavigate }) {
  */
 export function TopAppHeader() {
   const { user, unreadNotifications } = useAuth()
-  const { showToast } = useToast()
   const navigate = useNavigate()
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const roleConfig = getRoleConfig(user?.role)
 
-  const handleNotifications = () => {
-    const label = unreadNotifications === 1 ? '1 unread alert' : `${unreadNotifications} unread alerts`
-    showToast(`Notifications drawer arrives in Step A6 (${label}).`, 'info')
-  }
-
   return (
-    <header className="syncspace-hero-canopy sticky top-0 z-40 flex h-[84px] items-center justify-between gap-2 overflow-hidden rounded-b-header-canopy px-4">
-      <div className="syncspace-hero-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
-      <HeaderBrandLink roleConfig={roleConfig} onNavigate={navigate} />
-      <div className="relative z-10 flex shrink-0 items-center">
-        <HeaderThemeToggle />
-        <HeaderNotificationBell unreadCount={unreadNotifications} onClick={handleNotifications} />
-        <HeaderAvatarButton
-          initials={user?.avatar_initials || 'SS'}
-          fullName={user?.full_name || 'Account'}
-          onClick={() => navigate(`${roleConfig.homePath}/settings`)}
-        />
-      </div>
-    </header>
+    <>
+      <header className="syncspace-hero-canopy sticky top-0 z-40 flex h-[84px] items-center justify-between gap-2 overflow-hidden rounded-b-header-canopy px-4">
+        <div className="syncspace-hero-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
+        <HeaderBrandLink roleConfig={roleConfig} onNavigate={navigate} />
+        <div className="relative z-10 flex shrink-0 items-center">
+          <HeaderThemeToggle />
+          <HeaderNotificationBell unreadCount={unreadNotifications} onClick={() => setDrawerOpen(true)} />
+          <HeaderAvatarButton
+            initials={user?.avatar_initials || 'SS'}
+            fullName={user?.full_name || 'Account'}
+            onClick={() => navigate(`${roleConfig.homePath}/settings`)}
+          />
+        </div>
+      </header>
+      <NotificationsDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </>
   )
 }

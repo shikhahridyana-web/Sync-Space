@@ -140,9 +140,12 @@ export function AuthProvider({ children }) {
   const actions = useAuthActions({ setUser, setToken, setUnreadNotifications, showToast, manualLogoutRef })
   const isManualLogout = useCallback(() => manualLogoutRef.current, [])
   const clearManualLogout = useCallback(() => { manualLogoutRef.current = false }, [])
+  const updateUserLocal = useCallback((nextUser) => {
+    if (nextUser) setUser(nextUser)
+  }, [])
 
   const value = {
-    user, token, unreadNotifications, isLoading,
+    user, token, unreadNotifications, setUnreadNotifications, updateUserLocal, isLoading,
     isAuthenticated: Boolean(user && token),
     ...actions, isManualLogout, clearManualLogout,
   }

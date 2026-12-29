@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell.jsx'
 import {
   AuthenticatedGateRoute,
@@ -6,41 +6,20 @@ import {
   RequireRole,
 } from './components/layout/RouteGuards.jsx'
 import { useAuth } from './context/AuthContext.jsx'
+import { StudentSyncProvider } from './context/StudentSyncContext.jsx'
 import { AccountRestrictedPage } from './pages/auth/AccountRestrictedPage.jsx'
 import { PendingApprovalPage } from './pages/auth/PendingApprovalPage.jsx'
 import { SignInPage } from './pages/auth/SignInPage.jsx'
 import { CabinDoorQrPage } from './pages/public/CabinDoorQrPage.jsx'
 import { PlaceholderTabPage } from './pages/shared/PlaceholderTabPage.jsx'
+import { ActiveQueuesPage } from './pages/student/ActiveQueuesPage.jsx'
+import { BookWeeklySlotPage } from './pages/student/BookWeeklySlotPage.jsx'
+import { FacultyDirectoryPage } from './pages/student/FacultyDirectoryPage.jsx'
+import { JoinQueuePage } from './pages/student/JoinQueuePage.jsx'
+import { LiveSessionPage } from './pages/student/LiveSessionPage.jsx'
+import { StudentDashboardPage } from './pages/student/StudentDashboardPage.jsx'
+import { StudentSettingsPage } from './pages/student/StudentSettingsPage.jsx'
 import { getHomeRouteForUser } from './utils/roleRouting.js'
-
-const STUDENT_PLACEHOLDERS = [
-  {
-    path: '/student',
-    title: 'Student Dashboard',
-    subtitle: 'Active queue ticket, 1/2 cap indicator, and live faculty availability cards will appear here.',
-    nextStepLabel: 'Step A6',
-    showThemeAndLogout: true,
-  },
-  {
-    path: '/student/directory',
-    title: 'Faculty Directory',
-    subtitle: 'Searchable and filterable live faculty list with instant Join Queue and Book Slot actions.',
-    nextStepLabel: 'Step A6',
-  },
-  {
-    path: '/student/queues',
-    title: 'Active Queues & Bookings',
-    subtitle: 'Live waiting tickets, paused queues, Cabin Empty? flag, and weekly slot bookings.',
-    nextStepLabel: 'Step A6',
-  },
-  {
-    path: '/student/settings',
-    title: 'Student Settings',
-    subtitle: 'Profile details, alert delivery health, Light/Dark preference, and account sign-out.',
-    nextStepLabel: 'Step A6',
-    showThemeAndLogout: true,
-  },
-]
 
 const PROFESSOR_PLACEHOLDERS = [
   {
@@ -123,6 +102,14 @@ function renderRoleRoutes(role, routes) {
   )
 }
 
+function StudentSyncLayout() {
+  return (
+    <StudentSyncProvider>
+      <Outlet />
+    </StudentSyncProvider>
+  )
+}
+
 export default function App() {
   return (
     <Routes>
@@ -131,7 +118,19 @@ export default function App() {
       <Route path="/login" element={<PublicOnlyRoute><SignInPage /></PublicOnlyRoute>} />
       <Route path="/pending-approval" element={<AuthenticatedGateRoute><PendingApprovalPage /></AuthenticatedGateRoute>} />
       <Route path="/restricted" element={<AuthenticatedGateRoute><AccountRestrictedPage /></AuthenticatedGateRoute>} />
-      {renderRoleRoutes('STUDENT', STUDENT_PLACEHOLDERS)}
+      <Route element={<RequireRole allowedRoles={['STUDENT']} />}>
+        <Route element={<StudentSyncLayout />}>
+          <Route element={<AppShell />}>
+            <Route path="/student" element={<StudentDashboardPage />} />
+            <Route path="/student/directory" element={<FacultyDirectoryPage />} />
+            <Route path="/student/queues" element={<ActiveQueuesPage />} />
+            <Route path="/student/settings" element={<StudentSettingsPage />} />
+          </Route>
+          <Route path="/student/join/:profId" element={<JoinQueuePage />} />
+          <Route path="/student/book/:profId" element={<BookWeeklySlotPage />} />
+          <Route path="/student/session/:entryId" element={<LiveSessionPage />} />
+        </Route>
+      </Route>
       {renderRoleRoutes('PROFESSOR', PROFESSOR_PLACEHOLDERS)}
       {renderRoleRoutes('ADMIN', ADMIN_PLACEHOLDERS)}
       <Route path="/" element={<RootRedirect />} />
