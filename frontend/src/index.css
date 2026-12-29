@@ -507,3 +507,34 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Isolate the printable Cabin Door QR poster when faculty trigger window.print(). */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #102B2F !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-door-qr,
+  #printable-door-qr * {
+    visibility: visible !important;
+  }
+  #printable-door-qr {
+    position: fixed !important;
+    inset: 24px !important;
+    border: 2px solid #102B2F !important;
+    background: #FFFFFF !important;
+    color: #102B2F !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 32px !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+}

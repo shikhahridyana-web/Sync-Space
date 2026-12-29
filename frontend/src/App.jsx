@@ -5,11 +5,21 @@ import {
   PublicOnlyRoute,
   RequireRole,
 } from './components/layout/RouteGuards.jsx'
+import { ActiveMeetingBar } from './components/professor/ActiveMeetingBar.jsx'
 import { useAuth } from './context/AuthContext.jsx'
+import { ProfessorSyncProvider } from './context/ProfessorSyncContext.jsx'
 import { StudentSyncProvider } from './context/StudentSyncContext.jsx'
 import { AccountRestrictedPage } from './pages/auth/AccountRestrictedPage.jsx'
 import { PendingApprovalPage } from './pages/auth/PendingApprovalPage.jsx'
 import { SignInPage } from './pages/auth/SignInPage.jsx'
+import { ActiveMeetingPage } from './pages/professor/ActiveMeetingPage.jsx'
+import { AddWalkInPage } from './pages/professor/AddWalkInPage.jsx'
+import { ManualOverridePage } from './pages/professor/ManualOverridePage.jsx'
+import { ProfDashboardPage } from './pages/professor/ProfDashboardPage.jsx'
+import { ProfQuickWidgetPage } from './pages/professor/ProfQuickWidgetPage.jsx'
+import { ProfSettingsPage } from './pages/professor/ProfSettingsPage.jsx'
+import { ProfTimetablePage } from './pages/professor/ProfTimetablePage.jsx'
+import { QueueMonitorPage } from './pages/professor/QueueMonitorPage.jsx'
 import { CabinDoorQrPage } from './pages/public/CabinDoorQrPage.jsx'
 import { PlaceholderTabPage } from './pages/shared/PlaceholderTabPage.jsx'
 import { ActiveQueuesPage } from './pages/student/ActiveQueuesPage.jsx'
@@ -20,35 +30,6 @@ import { LiveSessionPage } from './pages/student/LiveSessionPage.jsx'
 import { StudentDashboardPage } from './pages/student/StudentDashboardPage.jsx'
 import { StudentSettingsPage } from './pages/student/StudentSettingsPage.jsx'
 import { getHomeRouteForUser } from './utils/roleRouting.js'
-
-const PROFESSOR_PLACEHOLDERS = [
-  {
-    path: '/professor',
-    title: 'Professor Dashboard',
-    subtitle: "Live broadcast status, cabin presence check-in, KPIs, and today's auto-synced timetable.",
-    nextStepLabel: 'Step A7',
-    showThemeAndLogout: true,
-  },
-  {
-    path: '/professor/queue',
-    title: 'Queue Monitor',
-    subtitle: 'Open / Closing Soon / Closed mode switch, call-ins, walk-ins, no-show, and safe reorder.',
-    nextStepLabel: 'Step A7',
-  },
-  {
-    path: '/professor/timetable',
-    title: 'Weekly Timetable',
-    subtitle: 'Manage office-hour blocks, slot generation, and cancelled-block student alerts.',
-    nextStepLabel: 'Step A7',
-  },
-  {
-    path: '/professor/settings',
-    title: 'Professor Settings',
-    subtitle: 'Printable Cabin Door QR, campus working hours, privacy cutoffs, and theme preferences.',
-    nextStepLabel: 'Step A7',
-    showThemeAndLogout: true,
-  },
-]
 
 const ADMIN_PLACEHOLDERS = [
   {
@@ -110,6 +91,18 @@ function StudentSyncLayout() {
   )
 }
 
+function ProfessorSyncLayout() {
+  return (
+    <ProfessorSyncProvider>
+      <Outlet />
+    </ProfessorSyncProvider>
+  )
+}
+
+function ProfessorTabbedShell() {
+  return <AppShell topSlot={<ActiveMeetingBar stickyTopClass="top-[84px]" />} />
+}
+
 export default function App() {
   return (
     <Routes>
@@ -131,7 +124,20 @@ export default function App() {
           <Route path="/student/session/:entryId" element={<LiveSessionPage />} />
         </Route>
       </Route>
-      {renderRoleRoutes('PROFESSOR', PROFESSOR_PLACEHOLDERS)}
+      <Route element={<RequireRole allowedRoles={['PROFESSOR']} />}>
+        <Route element={<ProfessorSyncLayout />}>
+          <Route element={<ProfessorTabbedShell />}>
+            <Route path="/professor" element={<ProfDashboardPage />} />
+            <Route path="/professor/queue" element={<QueueMonitorPage />} />
+            <Route path="/professor/timetable" element={<ProfTimetablePage />} />
+            <Route path="/professor/settings" element={<ProfSettingsPage />} />
+          </Route>
+          <Route path="/professor/override" element={<ManualOverridePage />} />
+          <Route path="/professor/walk-in" element={<AddWalkInPage />} />
+          <Route path="/professor/meeting" element={<ActiveMeetingPage />} />
+          <Route path="/professor/widget" element={<ProfQuickWidgetPage />} />
+        </Route>
+      </Route>
       {renderRoleRoutes('ADMIN', ADMIN_PLACEHOLDERS)}
       <Route path="/" element={<RootRedirect />} />
       <Route path="*" element={<RootRedirect />} />
