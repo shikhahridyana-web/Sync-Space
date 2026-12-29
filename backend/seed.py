@@ -39,8 +39,8 @@ def _get_campus_tz() -> tzinfo:
         return timezone.utc
 
 
-def _user_specs(now_utc: datetime) -> list[dict]:
-    """Return fictional demo users matching docs/APP_FLOW.md Section 3."""
+def _student_specs(now_utc: datetime) -> list[dict]:
+    """Return fictional demo student specs (approved and temporarily restricted)."""
     return [
         {
             "full_name": "Aarav Mehta",
@@ -72,61 +72,37 @@ def _user_specs(now_utc: datetime) -> list[dict]:
             "banned_until": now_utc + timedelta(hours=24),
             "ban_reason": "Repeated join/cancel queue spam",
         },
+    ]
+
+
+def _faculty_specs() -> list[dict]:
+    """Return fictional approved and pending faculty specs from docs/APP_FLOW.md."""
+    rows = [
+        ("Dr. Vikram Rao", "prof@syncspace.demo", "FAC-CSE-01", "Associate Professor", "AB1-312", "VR", "APPROVED", "OPEN"),
+        ("Prof. Ananya Sen", "sen@syncspace.demo", "FAC-CSE-02", "Assistant Professor", "AB1-208", "AS", "APPROVED", "OPEN"),
+        ("Dr. Rajesh Iyer", "iyer@syncspace.demo", "FAC-CSE-03", "Professor", "AB2-105", "RI", "APPROVED", "CLOSING_SOON"),
+        ("Prof. Meera Nair", "nair@syncspace.demo", "FAC-CSE-04", "Assistant Professor", "AB1-410", "MN", "APPROVED", "OPEN"),
+        ("Dr. Arjun Kapoor", "pending.prof@syncspace.demo", "FAC-CSE-05", "Assistant Professor", "AB2-304", "AK", "PENDING", "CLOSED"),
+    ]
+    return [
         {
-            "full_name": "Dr. Vikram Rao",
-            "email": "prof@syncspace.demo",
+            "full_name": name,
+            "email": email,
             "role": "PROFESSOR",
-            "roll_or_faculty_id": "FAC-CSE-01",
-            "designation": "Associate Professor",
-            "cabin_number": "AB1-312",
-            "avatar_initials": "VR",
-            "approval_status": "APPROVED",
-            "queue_mode": "OPEN",
-        },
-        {
-            "full_name": "Prof. Ananya Sen",
-            "email": "sen@syncspace.demo",
-            "role": "PROFESSOR",
-            "roll_or_faculty_id": "FAC-CSE-02",
-            "designation": "Assistant Professor",
-            "cabin_number": "AB1-208",
-            "avatar_initials": "AS",
-            "approval_status": "APPROVED",
-            "queue_mode": "OPEN",
-        },
-        {
-            "full_name": "Dr. Rajesh Iyer",
-            "email": "iyer@syncspace.demo",
-            "role": "PROFESSOR",
-            "roll_or_faculty_id": "FAC-CSE-03",
-            "designation": "Professor",
-            "cabin_number": "AB2-105",
-            "avatar_initials": "RI",
-            "approval_status": "APPROVED",
-            "queue_mode": "CLOSING_SOON",
-        },
-        {
-            "full_name": "Prof. Meera Nair",
-            "email": "nair@syncspace.demo",
-            "role": "PROFESSOR",
-            "roll_or_faculty_id": "FAC-CSE-04",
-            "designation": "Assistant Professor",
-            "cabin_number": "AB1-410",
-            "avatar_initials": "MN",
-            "approval_status": "APPROVED",
-            "queue_mode": "OPEN",
-        },
-        {
-            "full_name": "Dr. Arjun Kapoor",
-            "email": "pending.prof@syncspace.demo",
-            "role": "PROFESSOR",
-            "roll_or_faculty_id": "FAC-CSE-05",
-            "designation": "Assistant Professor",
-            "cabin_number": "AB2-304",
-            "avatar_initials": "AK",
-            "approval_status": "PENDING",
-            "queue_mode": "CLOSED",
-        },
+            "roll_or_faculty_id": fac_id,
+            "designation": designation,
+            "cabin_number": cabin,
+            "avatar_initials": initials,
+            "approval_status": approval_status,
+            "queue_mode": queue_mode,
+        }
+        for name, email, fac_id, designation, cabin, initials, approval_status, queue_mode in rows
+    ]
+
+
+def _admin_specs() -> list[dict]:
+    """Return fictional department admin spec."""
+    return [
         {
             "full_name": "Sunita Kulkarni",
             "email": "admin@syncspace.demo",
@@ -138,6 +114,11 @@ def _user_specs(now_utc: datetime) -> list[dict]:
             "approval_status": "APPROVED",
         },
     ]
+
+
+def _user_specs(now_utc: datetime) -> list[dict]:
+    """Return all fictional demo users matching docs/APP_FLOW.md Section 3."""
+    return [*_student_specs(now_utc), *_faculty_specs(), *_admin_specs()]
 
 
 def seed_department_settings(db: Session) -> None:
@@ -186,69 +167,43 @@ def _ensure_timetable_block(db: Session, prof_id: int, block: dict) -> None:
     db.add(Timetable(prof_id=prof_id, **block))
 
 
+def _timetable_specs(today_weekday: int) -> list[tuple[str, dict]]:
+    """Return `(prof_email, block_dict)` pairs for demo lectures, labs, and office hours."""
+    # Wide daytime office hours today ensure Dr. Rao is FREE for live demos at any hour.
+    rows = [
+        ("prof@syncspace.demo", 0, time(8, 30), time(18, 0), "OFFICE_HOURS", "Open Office Hours (Demo)", "AB1-312"),
+        ("prof@syncspace.demo", 1, time(10, 0), time(11, 0), "LECTURE", "Algorithms (CSE2004)", "Room 402"),
+        ("prof@syncspace.demo", 1, time(14, 0), time(16, 0), "OFFICE_HOURS", "Project Advising", "AB1-312"),
+        ("prof@syncspace.demo", 2, time(14, 0), time(16, 0), "LAB", "Algorithms Lab", "Lab 2B"),
+        ("sen@syncspace.demo", 0, time(10, 0), time(11, 0), "OFFICE_HOURS", "OS Doubt Clearing", "AB1-208"),
+        ("sen@syncspace.demo", 1, time(11, 0), time(12, 0), "OFFICE_HOURS", "Operating Systems Office Hours", "AB1-208"),
+        ("sen@syncspace.demo", 1, time(15, 0), time(16, 0), "LECTURE", "Operating Systems (CSE3001)", "Room 305"),
+        ("iyer@syncspace.demo", 0, time(9, 0), time(12, 0), "OFFICE_HOURS", "DBMS Clinic", "AB2-105"),
+        ("iyer@syncspace.demo", 2, time(10, 0), time(11, 30), "LECTURE", "Database Internals (CSE3012)", "Room 201"),
+        ("nair@syncspace.demo", 0, time(11, 0), time(13, 0), "LAB", "Computer Networks Lab", "Lab 4A"),
+        ("nair@syncspace.demo", 2, time(15, 0), time(17, 0), "OFFICE_HOURS", "Networks Office Hours", "AB1-410"),
+        ("pending.prof@syncspace.demo", 3, time(14, 0), time(15, 0), "OFFICE_HOURS", "AI Seminar Advising", "AB2-304"),
+    ]
+    return [
+        (
+            email,
+            {
+                "day_of_week": (today_weekday + offset) % 7,
+                "start_time": start_t,
+                "end_time": end_t,
+                "block_type": block_type,
+                "title": title,
+                "room": room,
+            },
+        )
+        for email, offset, start_t, end_t, block_type, title, room in rows
+    ]
+
+
 def seed_timetables(db: Session, users: dict[str, User], today_weekday: int) -> None:
     """Seed realistic recurring classes, labs, and wide demo office hours for today."""
-    rao_id = users["prof@syncspace.demo"].id
-    sen_id = users["sen@syncspace.demo"].id
-    iyer_id = users["iyer@syncspace.demo"].id
-    nair_id = users["nair@syncspace.demo"].id
-    kapoor_id = users["pending.prof@syncspace.demo"].id
-
-    # Wide daytime office hours today ensure Dr. Rao is FREE for live demos at any hour.
-    _ensure_timetable_block(
-        db,
-        rao_id,
-        {
-            "day_of_week": today_weekday,
-            "start_time": time(8, 30),
-            "end_time": time(18, 0),
-            "block_type": "OFFICE_HOURS",
-            "title": "Open Office Hours (Demo)",
-            "room": "AB1-312",
-        },
-    )
-
-    recurring_blocks: list[tuple[int, list[dict]]] = [
-        (
-            rao_id,
-            [
-                {"day_of_week": (today_weekday + 1) % 7, "start_time": time(10, 0), "end_time": time(11, 0), "block_type": "LECTURE", "title": "Algorithms (CSE2004)", "room": "Room 402"},
-                {"day_of_week": (today_weekday + 1) % 7, "start_time": time(14, 0), "end_time": time(16, 0), "block_type": "OFFICE_HOURS", "title": "Project Advising", "room": "AB1-312"},
-                {"day_of_week": (today_weekday + 2) % 7, "start_time": time(14, 0), "end_time": time(16, 0), "block_type": "LAB", "title": "Algorithms Lab", "room": "Lab 2B"},
-            ],
-        ),
-        (
-            sen_id,
-            [
-                {"day_of_week": today_weekday, "start_time": time(10, 0), "end_time": time(11, 0), "block_type": "OFFICE_HOURS", "title": "OS Doubt Clearing", "room": "AB1-208"},
-                {"day_of_week": (today_weekday + 1) % 7, "start_time": time(11, 0), "end_time": time(12, 0), "block_type": "OFFICE_HOURS", "title": "Operating Systems Office Hours", "room": "AB1-208"},
-                {"day_of_week": (today_weekday + 1) % 7, "start_time": time(15, 0), "end_time": time(16, 0), "block_type": "LECTURE", "title": "Operating Systems (CSE3001)", "room": "Room 305"},
-            ],
-        ),
-        (
-            iyer_id,
-            [
-                {"day_of_week": today_weekday, "start_time": time(9, 0), "end_time": time(12, 0), "block_type": "OFFICE_HOURS", "title": "DBMS Clinic", "room": "AB2-105"},
-                {"day_of_week": (today_weekday + 2) % 7, "start_time": time(10, 0), "end_time": time(11, 30), "block_type": "LECTURE", "title": "Database Internals (CSE3012)", "room": "Room 201"},
-            ],
-        ),
-        (
-            nair_id,
-            [
-                {"day_of_week": today_weekday, "start_time": time(11, 0), "end_time": time(13, 0), "block_type": "LAB", "title": "Computer Networks Lab", "room": "Lab 4A"},
-                {"day_of_week": (today_weekday + 2) % 7, "start_time": time(15, 0), "end_time": time(17, 0), "block_type": "OFFICE_HOURS", "title": "Networks Office Hours", "room": "AB1-410"},
-            ],
-        ),
-        (
-            kapoor_id,
-            [
-                {"day_of_week": (today_weekday + 3) % 7, "start_time": time(14, 0), "end_time": time(15, 0), "block_type": "OFFICE_HOURS", "title": "AI Seminar Advising", "room": "AB2-304"},
-            ],
-        ),
-    ]
-    for prof_id, blocks in recurring_blocks:
-        for block in blocks:
-            _ensure_timetable_block(db, prof_id, block)
+    for email, block in _timetable_specs(today_weekday):
+        _ensure_timetable_block(db, users[email].id, block)
     db.flush()
 
 
@@ -283,19 +238,32 @@ def _ensure_weekly_slot(
     db.add(WeeklySlot(**slot_kwargs))
 
 
-def seed_weekly_slots(db: Session, users: dict[str, User], campus_today, now_utc: datetime) -> None:
-    """Seed open upcoming weekly slots plus 1 sample booked slot for Aarav Mehta."""
-    aarav = users["student@syncspace.demo"]
-    rao_id = users["prof@syncspace.demo"].id
-    sen_id = users["sen@syncspace.demo"].id
-    iyer_id = users["iyer@syncspace.demo"].id
-    nair_id = users["nair@syncspace.demo"].id
-
+def _open_slot_rows(campus_today) -> list[tuple[str, object, time, time]]:
+    """Return open upcoming slot descriptors across demo faculty."""
     tomorrow = campus_today + timedelta(days=1)
     day_two = campus_today + timedelta(days=2)
     day_three = campus_today + timedelta(days=3)
+    return [
+        ("sen@syncspace.demo", tomorrow, time(11, 30), time(12, 0)),
+        ("sen@syncspace.demo", tomorrow, time(15, 0), time(15, 30)),
+        ("sen@syncspace.demo", day_two, time(11, 0), time(11, 30)),
+        ("sen@syncspace.demo", day_two, time(15, 30), time(16, 0)),
+        ("prof@syncspace.demo", tomorrow, time(10, 0), time(10, 30)),
+        ("prof@syncspace.demo", tomorrow, time(10, 30), time(11, 0)),
+        ("prof@syncspace.demo", day_two, time(16, 0), time(16, 30)),
+        ("iyer@syncspace.demo", day_two, time(14, 0), time(14, 30)),
+        ("iyer@syncspace.demo", day_three, time(14, 30), time(15, 0)),
+        ("nair@syncspace.demo", day_two, time(15, 0), time(15, 30)),
+        ("nair@syncspace.demo", day_three, time(16, 0), time(16, 30)),
+    ]
 
-    # Prof. Ananya Sen: 1 booked slot (Aarav) + 4 open slots for double-booking demos.
+
+def seed_weekly_slots(db: Session, users: dict[str, User], campus_today, now_utc: datetime) -> None:
+    """Seed open upcoming weekly slots plus 1 sample booked slot for Aarav Mehta."""
+    aarav = users["student@syncspace.demo"]
+    sen_id = users["sen@syncspace.demo"].id
+    tomorrow = campus_today + timedelta(days=1)
+
     _ensure_weekly_slot(
         db,
         sen_id,
@@ -311,28 +279,8 @@ def seed_weekly_slots(db: Session, users: dict[str, User], campus_today, now_utc
             "booked_at": now_utc,
         },
     )
-    for slot_date, start_t, end_t in [
-        (tomorrow, time(11, 30), time(12, 0)),
-        (tomorrow, time(15, 0), time(15, 30)),
-        (day_two, time(11, 0), time(11, 30)),
-        (day_two, time(15, 30), time(16, 0)),
-    ]:
-        _ensure_weekly_slot(db, sen_id, slot_date, start_t, end_t)
-
-    for slot_date, start_t, end_t in [
-        (tomorrow, time(10, 0), time(10, 30)),
-        (tomorrow, time(10, 30), time(11, 0)),
-        (day_two, time(16, 0), time(16, 30)),
-    ]:
-        _ensure_weekly_slot(db, rao_id, slot_date, start_t, end_t)
-
-    for prof_id, slot_date, start_t, end_t in [
-        (iyer_id, day_two, time(14, 0), time(14, 30)),
-        (iyer_id, day_three, time(14, 30), time(15, 0)),
-        (nair_id, day_two, time(15, 0), time(15, 30)),
-        (nair_id, day_three, time(16, 0), time(16, 30)),
-    ]:
-        _ensure_weekly_slot(db, prof_id, slot_date, start_t, end_t)
+    for email, slot_date, start_t, end_t in _open_slot_rows(campus_today):
+        _ensure_weekly_slot(db, users[email].id, slot_date, start_t, end_t)
     db.flush()
 
 
@@ -364,82 +312,86 @@ def seed_status_overrides(db: Session, users: dict[str, User], now_utc: datetime
     db.flush()
 
 
-def seed_queue_entries(db: Session, users: dict[str, User]) -> None:
-    """Seed 2 active student waiting entries plus 1 walk-in guest on Dr. Vikram Rao."""
-    rao = users["prof@syncspace.demo"]
-    riya = users["riya@syncspace.demo"]
-    aarav = users["student@syncspace.demo"]
-
-    student_entries = [
-        {
-            "student": riya,
-            "purpose": "DOUBT",
-            "purpose_note": "Dijkstra edge-case clarification",
-            "group_size": 1,
-            "teammates_json": "[]",
-            "position": 1,
-        },
-        {
-            "student": aarav,
-            "purpose": "PROJECT_REVIEW",
-            "purpose_note": "Schema and API contract walkthrough",
-            "group_size": 2,
-            "teammates_json": json.dumps(["Riya Singh (25CS1088)"]),
-            "position": 2,
-        },
-    ]
-
-    for item in student_entries:
-        # Why: Matches partial unique index uq_active_student_prof_queue for idempotency.
-        existing = db.execute(
-            select(QueueEntry).where(
-                QueueEntry.prof_id == rao.id,
-                QueueEntry.student_id == item["student"].id,
-                QueueEntry.status.in_(ACTIVE_QUEUE_STATUSES),
-            )
-        ).scalar_one_or_none()
-        if existing is not None:
-            continue
-        db.add(
-            QueueEntry(
-                prof_id=rao.id,
-                student_id=item["student"].id,
-                is_walkin=False,
-                purpose=item["purpose"],
-                purpose_note=item["purpose_note"],
-                group_size=item["group_size"],
-                teammates_json=item["teammates_json"],
-                status="WAITING",
-                position=item["position"],
-            )
+def _ensure_student_queue_entry(db: Session, prof: User, student: User, spec: dict) -> None:
+    # Why: Matches partial unique index uq_active_student_prof_queue for idempotency.
+    existing = db.execute(
+        select(QueueEntry).where(
+            QueueEntry.prof_id == prof.id,
+            QueueEntry.student_id == student.id,
+            QueueEntry.status.in_(ACTIVE_QUEUE_STATUSES),
         )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return
+    db.add(
+        QueueEntry(
+            prof_id=prof.id,
+            student_id=student.id,
+            is_walkin=False,
+            status="WAITING",
+            **spec,
+        )
+    )
 
+
+def _ensure_walkin_queue_entry(db: Session, prof: User) -> None:
     existing_walkin = db.execute(
         select(QueueEntry).where(
-            QueueEntry.prof_id == rao.id,
+            QueueEntry.prof_id == prof.id,
             QueueEntry.is_walkin.is_(True),
             QueueEntry.walkin_name == "Devika Rao",
             QueueEntry.walkin_roll == "25CS1104",
             QueueEntry.status.in_(ACTIVE_QUEUE_STATUSES),
         )
     ).scalar_one_or_none()
-    if existing_walkin is None:
-        db.add(
-            QueueEntry(
-                prof_id=rao.id,
-                student_id=None,
-                is_walkin=True,
-                walkin_name="Devika Rao",
-                walkin_roll="25CS1104",
-                purpose="SIGNATURE",
-                purpose_note="Internship NOC signature",
-                group_size=1,
-                teammates_json="[]",
-                status="WAITING",
-                position=3,
-                priority_note="Walk-in added by faculty",
-            )
+    if existing_walkin is not None:
+        return
+    db.add(
+        QueueEntry(
+            prof_id=prof.id,
+            student_id=None,
+            is_walkin=True,
+            walkin_name="Devika Rao",
+            walkin_roll="25CS1104",
+            purpose="SIGNATURE",
+            purpose_note="Internship NOC signature",
+            group_size=1,
+            teammates_json="[]",
+            status="WAITING",
+            position=3,
+            priority_note="Walk-in added by faculty",
         )
+    )
+
+
+def seed_queue_entries(db: Session, users: dict[str, User]) -> None:
+    """Seed 2 active student waiting entries plus 1 walk-in guest on Dr. Vikram Rao."""
+    rao = users["prof@syncspace.demo"]
+    student_entries = [
+        (
+            users["riya@syncspace.demo"],
+            {
+                "purpose": "DOUBT",
+                "purpose_note": "Dijkstra edge-case clarification",
+                "group_size": 1,
+                "teammates_json": "[]",
+                "position": 1,
+            },
+        ),
+        (
+            users["student@syncspace.demo"],
+            {
+                "purpose": "PROJECT_REVIEW",
+                "purpose_note": "Schema and API contract walkthrough",
+                "group_size": 2,
+                "teammates_json": json.dumps(["Riya Singh (25CS1088)"]),
+                "position": 2,
+            },
+        ),
+    ]
+    for student, spec in student_entries:
+        _ensure_student_queue_entry(db, rao, student, spec)
+    _ensure_walkin_queue_entry(db, rao)
     db.flush()
 
 

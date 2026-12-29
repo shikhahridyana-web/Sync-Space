@@ -111,6 +111,7 @@ def require_student(current_user: User = Depends(get_current_user)) -> User:
 
 def require_professor(current_user: User = Depends(get_current_user)) -> User:
     """Allow access only to PROFESSOR accounts approved by a Department Admin."""
+    # Why: Enforces strict server-side role isolation so students cannot reach faculty actions.
     if current_user.role != "PROFESSOR":
         raise SyncSpaceError(
             status_code=403,
