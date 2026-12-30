@@ -10,11 +10,14 @@ from schemas.faculty import (
     FacultySortOption,
     ManualOverrideRequest,
     ManualOverrideResponse,
+    QueueModeRequest,
+    QueueModeResponse,
 )
 from services.status_service import (
     apply_manual_override,
     get_faculty_schedule,
     list_faculty_directory,
+    update_queue_mode,
 )
 
 router = APIRouter(prefix="/api/faculty", tags=["faculty"])
@@ -50,6 +53,16 @@ def create_manual_override(
 ) -> ManualOverrideResponse:
     """Apply a server-timed manual status override for the authenticated professor."""
     return apply_manual_override(db, current_professor, payload)
+
+
+@router.patch("/me/queue-mode", response_model=QueueModeResponse)
+def patch_queue_mode(
+    payload: QueueModeRequest,
+    current_professor: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+) -> QueueModeResponse:
+    """Toggle the authenticated professor's queue between OPEN, CLOSING_SOON, and CLOSED."""
+    return update_queue_mode(db, current_professor, payload)
 
 
 @router.get("/{prof_id}/schedule", response_model=FacultyScheduleResponse)

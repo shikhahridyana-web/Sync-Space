@@ -23,10 +23,17 @@ from schemas.faculty import (
     ManualOverrideRequest,
     ManualOverrideResponse,
     NextClassResponse,
+    QueueModeRequest,
+    QueueModeResponse,
     TimetableBlockResponse,
 )
 from services.health_service import format_utc_timestamp
-from services.housekeeping_service import ensure_utc, get_campus_tz, run_lazy_housekeeping
+from services.housekeeping_service import (
+    ensure_utc,
+    get_campus_tz,
+    run_lazy_housekeeping,
+    run_lazy_housekeeping_in_tx,
+)
 
 ACTIVE_STUDENT_STATUSES = ("WAITING", "CALLED", "ON_THE_WAY", "IN_MEETING", "PAUSED")
 CLASS_BLOCK_TYPES = ("LECTURE", "LAB")
@@ -493,6 +500,7 @@ def list_faculty_directory(
 ) -> FacultyListResponse:
     """Return filtered, sorted directory cards for approved professors only."""
     reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lazy sweep expires stale overrides and timers before rendering live directory cards.
     run_lazy_housekeeping(db, now_utc=reference_utc)
 
     # Why: Hide PENDING and REJECTED faculty accounts so unverified sign-ups never appear to students.
@@ -589,11 +597,14 @@ def _cancel_called_entries(
     """Cancel pending CALLED countdowns and notify students when faculty go unavailable."""
     if override_status not in UNAVAILABLE_OVERRIDE_STATUSES:
         return 0
+    # Why: Lock pending CALLED entries so a concurrent accept_call cannot race with cancellation.
     called_entries = db.execute(
-        select(QueueEntry).where(
+        select(QueueEntry)
+        .where(
             QueueEntry.prof_id == professor.id,
             QueueEntry.status == "CALLED",
         )
+        .with_for_update()
     ).scalars().all()
     if not called_entries:
         return 0
@@ -633,6 +644,48 @@ def _deactivate_professor_overrides(active_overrides: list[StatusOverride]) -> N
             prior.is_active = False
 
 
+def update_queue_mode(
+    db: Session,
+    professor: User,
+    payload: QueueModeRequest,
+    now_utc: datetime | None = None,
+) -> QueueModeResponse:
+    """Switch a professor's queue mode between OPEN, CLOSING_SOON, and CLOSED."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lock the professor row so queue-mode toggles serialize cleanly against student joins.
+    locked_professor = db.execute(
+        select(User).where(User.id == professor.id).with_for_update()
+    ).scalar_one()
+    # Why: Lazy sweep inside the write transaction clears expired call-ins before recomputing card.
+    run_lazy_housekeeping_in_tx(db, now_utc=reference_utc, prof_id=locked_professor.id)
+    locked_professor.queue_mode = payload.queue_mode
+    db.commit()
+    return QueueModeResponse(
+        professor=_compute_status_for_professor(db, locked_professor, reference_utc),
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _record_professor_override(
+    db: Session,
+    locked_prof: User,
+    payload: ManualOverrideRequest,
+    expires_at_utc: datetime,
+) -> None:
+    db.add(
+        StatusOverride(
+            prof_id=locked_prof.id,
+            status=payload.status,
+            expiry_rule=payload.expiry_rule,
+            reason=payload.reason,
+            set_by_user_id=locked_prof.id,
+            set_by_role="PROFESSOR",
+            is_active=True,
+            expires_at=expires_at_utc,
+        )
+    )
+
+
 def apply_manual_override(
     db: Session,
     professor: User,
@@ -641,31 +694,24 @@ def apply_manual_override(
 ) -> ManualOverrideResponse:
     """Create a timed manual override, superseding prior professor overrides cleanly."""
     reference_utc = _resolve_utc_now(now_utc)
-    run_lazy_housekeeping(db, now_utc=reference_utc, prof_id=professor.id)
+    # Why: Lock the professor row so BUSY/ON_LEAVE transitions serialize with student accept_call.
+    locked_prof = db.execute(
+        select(User).where(User.id == professor.id).with_for_update()
+    ).scalar_one()
+    # Why: Lazy sweep clears expired overrides and turns inside the locked transaction.
+    run_lazy_housekeeping_in_tx(db, now_utc=reference_utc, prof_id=locked_prof.id)
 
-    active_overrides = _get_active_overrides(db, professor.id, reference_utc)
+    active_overrides = _get_active_overrides(db, locked_prof.id, reference_utc)
     _ensure_no_admin_leave_conflict(active_overrides)
     expires_at_utc = _resolve_override_expiry(
-        db, professor, payload.expiry_rule, payload.custom_expires_at, reference_utc
+        db, locked_prof, payload.expiry_rule, payload.custom_expires_at, reference_utc
     )
     _deactivate_professor_overrides(active_overrides)
-
-    db.add(
-        StatusOverride(
-            prof_id=professor.id,
-            status=payload.status,
-            expiry_rule=payload.expiry_rule,
-            reason=payload.reason,
-            set_by_user_id=professor.id,
-            set_by_role="PROFESSOR",
-            is_active=True,
-            expires_at=expires_at_utc,
-        )
-    )
-    cancelled_count = _cancel_called_entries(db, professor, payload.status, payload.reason)
+    _record_professor_override(db, locked_prof, payload, expires_at_utc)
+    cancelled_count = _cancel_called_entries(db, locked_prof, payload.status, payload.reason)
     db.commit()
     return ManualOverrideResponse(
-        professor=_compute_status_for_professor(db, professor, reference_utc),
+        professor=_compute_status_for_professor(db, locked_prof, reference_utc),
         cancelled_call_count=cancelled_count,
         server_time_utc=format_utc_timestamp(reference_utc),
     )
@@ -725,6 +771,7 @@ def get_faculty_schedule(
 ) -> FacultyScheduleResponse:
     """Return a professor's weekly timetable blocks with live state and booked slot counts."""
     reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lazy sweep ensures expired overrides are cleared before returning schedule metadata.
     run_lazy_housekeeping(db, now_utc=reference_utc, prof_id=prof_id)
     _get_approved_professor(db, prof_id)
 

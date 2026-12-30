@@ -22,6 +22,7 @@ ExpiryRule = Literal[
     "CUSTOM",
 ]
 FacultySortOption = Literal["wait", "name", "status"]
+QueueMode = Literal["OPEN", "CLOSING_SOON", "CLOSED"]
 
 
 def _normalize_upper(value: object) -> object:
@@ -127,4 +128,22 @@ class ManualOverrideResponse(BaseModel):
 
     professor: FacultyCardResponse
     cancelled_call_count: int
+    server_time_utc: str
+
+
+class QueueModeRequest(BaseModel):
+    """Payload for PATCH /api/faculty/me/queue-mode matching docs/API_SPEC.md."""
+
+    queue_mode: QueueMode
+
+    @field_validator("queue_mode", mode="before")
+    @classmethod
+    def normalize_queue_mode(cls, value: object) -> object:
+        return _normalize_upper(value)
+
+
+class QueueModeResponse(BaseModel):
+    """Response shape for PATCH /api/faculty/me/queue-mode."""
+
+    professor: FacultyCardResponse
     server_time_utc: str

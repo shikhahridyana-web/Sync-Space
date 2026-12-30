@@ -9,6 +9,7 @@ from database import init_db
 from routes.auth import router as auth_router
 from routes.faculty import router as faculty_router
 from routes.health import router as health_router
+from routes.queues import router as queues_router
 
 
 @asynccontextmanager
@@ -44,6 +45,7 @@ def create_app(app_settings: Settings = settings) -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(faculty_router)
+    application.include_router(queues_router)
     return application
 
 
