@@ -23,6 +23,7 @@ from schemas.faculty import (
     ManualOverrideRequest,
     ManualOverrideResponse,
     NextClassResponse,
+    PublicCabinResponse,
     QueueModeRequest,
     QueueModeResponse,
     TimetableBlockResponse,
@@ -787,5 +788,72 @@ def get_faculty_schedule(
         prof_id=prof_id,
         today_day_of_week=local_now.weekday(),
         blocks=[_serialize_timetable_block(db, block, local_now) for block in blocks],
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _format_campus_hours_label(professor: User) -> str:
+    start_str = professor.campus_hours_start.strftime("%I:%M %p")
+    end_str = professor.campus_hours_end.strftime("%I:%M %p")
+    return f"{start_str} – {end_str}"
+
+
+def _build_after_hours_cabin(
+    professor: User,
+    hours_label: str,
+    reference_utc: datetime,
+) -> PublicCabinResponse:
+    return PublicCabinResponse(
+        prof_id=professor.id,
+        full_name=professor.full_name,
+        designation=professor.designation,
+        department=professor.department,
+        cabin_number=professor.cabin_number,
+        live_status="OFFLINE",
+        status_subtitle=f"Outside campus hours ({hours_label})",
+        waiting_count=0,
+        estimated_wait_mins=0,
+        next_free_estimate=f"Opens at {_format_time_12h(professor.campus_hours_start)}",
+        campus_hours_label=hours_label,
+        is_after_hours=True,
+        privacy_note="Live cabin status automatically hides outside campus hours.",
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def build_public_cabin_status(
+    db: Session,
+    prof_id: int,
+    now_utc: datetime | None = None,
+) -> PublicCabinResponse:
+    """Build the privacy-safe unauthenticated door QR payload for a professor."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lazy sweep expires stale overrides/call-ins before showing public cabin status.
+    run_lazy_housekeeping(db, now_utc=reference_utc, prof_id=prof_id)
+    professor = _get_approved_professor(db, prof_id)
+    local_now = reference_utc.astimezone(get_campus_tz())
+    hours_label = _format_campus_hours_label(professor)
+
+    # Why: Outside campus hours, force OFFLINE and zero wait count so private off-hours
+    # presence is never leaked on a public unauthenticated door QR endpoint.
+    if _is_outside_campus_hours(professor, local_now.time()):
+        return _build_after_hours_cabin(professor, hours_label, reference_utc)
+
+    card = _compute_status_for_professor(db, professor, reference_utc)
+    is_minimal = professor.door_qr_detail_level == "MINIMAL"
+    return PublicCabinResponse(
+        prof_id=professor.id,
+        full_name=professor.full_name,
+        designation=professor.designation,
+        department=professor.department,
+        cabin_number=professor.cabin_number,
+        live_status=card.live_status,
+        status_subtitle=card.live_status.replace("_", " ").title() if is_minimal else card.status_subtitle,
+        waiting_count=card.waiting_count,
+        estimated_wait_mins=0 if is_minimal else card.estimated_wait_mins,
+        next_free_estimate=card.next_free_estimate,
+        campus_hours_label=hours_label,
+        is_after_hours=False,
+        privacy_note="Live cabin status automatically hides outside campus hours.",
         server_time_utc=format_utc_timestamp(reference_utc),
     )

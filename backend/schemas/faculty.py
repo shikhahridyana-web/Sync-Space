@@ -147,3 +147,22 @@ class QueueModeResponse(BaseModel):
 
     professor: FacultyCardResponse
     server_time_utc: str
+
+
+class PublicCabinResponse(BaseModel):
+    """Unauthenticated door QR payload matching GET /api/public/cabin/{prof_id}."""
+
+    prof_id: int
+    full_name: str
+    designation: str | None
+    department: str
+    cabin_number: str | None
+    live_status: LiveStatus
+    status_subtitle: str
+    waiting_count: int
+    estimated_wait_mins: int
+    next_free_estimate: str
+    campus_hours_label: str
+    is_after_hours: bool
+    privacy_note: str
+    server_time_utc: str
