@@ -88,10 +88,10 @@ def _lock_user_with_role(
     expected_role: str,
     require_approved: bool = False,
 ) -> User:
-    # Why: Row-level lock serializes admin overrides against concurrent faculty/student edits.
     stmt = select(User).where(User.id == user_id, User.role == expected_role)
     if require_approved:
         stmt = stmt.where(User.approval_status == "APPROVED")
+    # Why: Row-level lock serializes admin overrides against concurrent faculty/student edits.
     user = db.execute(stmt.with_for_update()).scalar_one_or_none()
     if user is None:
         raise SyncSpaceError(
@@ -256,16 +256,13 @@ def _cancel_today_slots_for_leave(
     local_today,
     reason: str,
 ) -> tuple[int, set[int]]:
+    stmt = select(WeeklySlot).where(
+        WeeklySlot.prof_id == professor.id,
+        WeeklySlot.slot_date == local_today,
+        WeeklySlot.status.in_(("OPEN", "BOOKED")),
+    )
     # Why: Lock today's OPEN/BOOKED slots so a student cannot book simultaneously during leave.
-    slots = db.execute(
-        select(WeeklySlot)
-        .where(
-            WeeklySlot.prof_id == professor.id,
-            WeeklySlot.slot_date == local_today,
-            WeeklySlot.status.in_(("OPEN", "BOOKED")),
-        )
-        .with_for_update()
-    ).scalars().all()
+    slots = db.execute(stmt.with_for_update()).scalars().all()
     notified: set[int] = set()
     for slot in slots:
         was_booked_by = slot.booked_by_student_id if slot.status == "BOOKED" else None
@@ -290,15 +287,12 @@ def _drain_active_queue_for_leave(
     professor: User,
     reason: str,
 ) -> tuple[int, set[int]]:
+    stmt = select(QueueEntry).where(
+        QueueEntry.prof_id == professor.id,
+        QueueEntry.status.in_(ACTIVE_QUEUE_STATES),
+    )
     # Why: Lock every active queue row so emergency leave drains the line atomically.
-    entries = db.execute(
-        select(QueueEntry)
-        .where(
-            QueueEntry.prof_id == professor.id,
-            QueueEntry.status.in_(ACTIVE_QUEUE_STATES),
-        )
-        .with_for_update()
-    ).scalars().all()
+    entries = db.execute(stmt.with_for_update()).scalars().all()
     notified: set[int] = set()
     for entry in entries:
         entry.status = "CANCELLED"
@@ -327,12 +321,12 @@ def _replace_with_admin_leave_override(
     reference_utc: datetime,
 ) -> datetime:
     expires_at = _resolve_override_expiry(db, professor, payload.duration, None, reference_utc)
+    stmt = select(StatusOverride).where(
+        StatusOverride.prof_id == professor.id,
+        StatusOverride.is_active.is_(True),
+    )
     # Why: Lock prior active overrides so the Admin ON_LEAVE record supersedes them cleanly.
-    prior_overrides = db.execute(
-        select(StatusOverride)
-        .where(StatusOverride.prof_id == professor.id, StatusOverride.is_active.is_(True))
-        .with_for_update()
-    ).scalars().all()
+    prior_overrides = db.execute(stmt.with_for_update()).scalars().all()
     for prior in prior_overrides:
         prior.is_active = False
     db.add(
@@ -348,6 +342,21 @@ def _replace_with_admin_leave_override(
         )
     )
     return expires_at
+
+
+def _log_emergency_leave(
+    db: Session,
+    admin: User,
+    professor: User,
+    payload: AdminLeaveRequest,
+    cancelled_slots: int,
+    drained_queue: int,
+) -> None:
+    details = (
+        f"Marked {professor.full_name} ON_LEAVE ({payload.duration}): {payload.reason}. "
+        f"Cancelled {cancelled_slots} slots, drained {drained_queue} queue entries."
+    )
+    _write_admin_log(db, admin, "EMERGENCY_LEAVE", professor.id, details)
 
 
 def mark_faculty_on_leave(
@@ -366,16 +375,7 @@ def mark_faculty_on_leave(
     local_today = reference_utc.astimezone(get_campus_tz()).date()
     cancelled_slots, slot_students = _cancel_today_slots_for_leave(db, professor, local_today, payload.reason)
     drained_queue, queue_students = _drain_active_queue_for_leave(db, professor, payload.reason)
-    _write_admin_log(
-        db,
-        admin,
-        "EMERGENCY_LEAVE",
-        professor.id,
-        (
-            f"Marked {professor.full_name} ON_LEAVE ({payload.duration}): {payload.reason}. "
-            f"Cancelled {cancelled_slots} slots, drained {drained_queue} queue entries."
-        ),
-    )
+    _log_emergency_leave(db, admin, professor, payload, cancelled_slots, drained_queue)
     db.commit()
     return AdminLeaveResponse(
         prof_id=professor.id,
@@ -415,6 +415,15 @@ def _close_single_stuck_entry(
         )
 
 
+def _lock_stuck_entries(db: Session, prof_id: int) -> list[QueueEntry]:
+    stmt = select(QueueEntry).where(
+        QueueEntry.prof_id == prof_id,
+        QueueEntry.status.in_(STUCK_QUEUE_STATES),
+    )
+    # Why: Lock stuck sessions so concurrent end-meeting/accept calls cannot collide with reset.
+    return list(db.execute(stmt.with_for_update()).scalars().all())
+
+
 def reset_faculty_queue(
     db: Session,
     admin: User,
@@ -425,25 +434,15 @@ def reset_faculty_queue(
     """Close stuck IN_MEETING/CALLED/ON_THE_WAY sessions and log the reset atomically."""
     reference_utc = _resolve_utc_now(now_utc)
     professor = _lock_user_with_role(db, prof_id, "PROFESSOR", require_approved=True)
-    # Why: Lock stuck sessions so concurrent end-meeting/accept calls cannot collide with reset.
-    stuck_entries = db.execute(
-        select(QueueEntry)
-        .where(
-            QueueEntry.prof_id == professor.id,
-            QueueEntry.status.in_(STUCK_QUEUE_STATES),
-        )
-        .with_for_update()
-    ).scalars().all()
+    stuck_entries = _lock_stuck_entries(db, professor.id)
     for entry in stuck_entries:
         _close_single_stuck_entry(db, entry, professor, payload.reason, reference_utc)
     remaining_waiting = _repack_waiting_positions(db, professor.id)
-    _write_admin_log(
-        db,
-        admin,
-        "RESET_QUEUE",
-        professor.id,
-        f"Reset stuck queue for {professor.full_name}: closed {len(stuck_entries)} entries. Reason: {payload.reason}",
+    details = (
+        f"Reset stuck queue for {professor.full_name}: closed {len(stuck_entries)} entries. "
+        f"Reason: {payload.reason}"
     )
+    _write_admin_log(db, admin, "RESET_QUEUE", professor.id, details)
     db.commit()
     return AdminResetQueueResponse(
         prof_id=professor.id,
@@ -637,17 +636,16 @@ def list_flagged_students(
 
 
 def _drain_banned_student_queues(db: Session, student_id: int) -> int:
-    # Why: Lock all active entries held by the banned student so queues clear immediately
-    # and waiting positions repack cleanly for every affected professor.
-    entries = db.execute(
+    stmt = (
         select(QueueEntry)
         .where(
             QueueEntry.student_id == student_id,
             QueueEntry.status.in_(ACTIVE_QUEUE_STATES),
         )
         .order_by(QueueEntry.id.asc())
-        .with_for_update()
-    ).scalars().all()
+    )
+    # Why: Lock banned student's active entries in ascending ID order so queues clear cleanly.
+    entries = db.execute(stmt.with_for_update()).scalars().all()
     affected_profs: set[int] = set()
     for entry in entries:
         entry.status = "CANCELLED"
@@ -658,6 +656,18 @@ def _drain_banned_student_queues(db: Session, student_id: int) -> int:
     for prof_id in sorted(affected_profs):
         _repack_waiting_positions(db, prof_id)
     return len(entries)
+
+
+def _add_restriction_notice(db: Session, user_id: int, title: str, body: str, payload: dict) -> None:
+    db.add(
+        Notification(
+            user_id=user_id,
+            notif_type="ACCOUNT_RESTRICTION",
+            title=title,
+            body=body,
+            payload_json=json.dumps(payload),
+        )
+    )
 
 
 def ban_student(
@@ -674,22 +684,10 @@ def ban_student(
     student.banned_until = banned_until
     student.ban_reason = payload.reason
     drained = _drain_banned_student_queues(db, student.id)
-    db.add(
-        Notification(
-            user_id=student.id,
-            notif_type="ACCOUNT_RESTRICTION",
-            title="Account temporarily restricted",
-            body=f"Queue and slot access paused for {payload.duration_hours} hours. Reason: {payload.reason}",
-            payload_json=json.dumps({"banned_until": format_utc_timestamp(banned_until)}),
-        )
-    )
-    _write_admin_log(
-        db,
-        admin,
-        "STUDENT_BANNED",
-        student.id,
-        f"Banned {student.full_name} for {payload.duration_hours}h: {payload.reason}. Drained {drained} queues.",
-    )
+    body = f"Queue and slot access paused for {payload.duration_hours} hours. Reason: {payload.reason}"
+    _add_restriction_notice(db, student.id, "Account temporarily restricted", body, {"banned_until": format_utc_timestamp(banned_until)})
+    details = f"Banned {student.full_name} for {payload.duration_hours}h: {payload.reason}. Drained {drained} queues."
+    _write_admin_log(db, admin, "STUDENT_BANNED", student.id, details)
     db.commit()
     db.refresh(student)
     return AdminStudentModerationResponse(
@@ -712,22 +710,10 @@ def unban_student(
     student.ban_reason = None
     student.cooldown_until = None
     student.consecutive_misses = 0
-    db.add(
-        Notification(
-            user_id=student.id,
-            notif_type="ACCOUNT_RESTRICTION",
-            title="Account restriction lifted",
-            body="Your SyncSpace queue and slot booking access has been restored by the department.",
-            payload_json="{}",
-        )
-    )
-    _write_admin_log(
-        db,
-        admin,
-        "STUDENT_UNBANNED",
-        student.id,
-        f"Lifted restriction and cooldown for {student.full_name} ({student.email}).",
-    )
+    body = "Your SyncSpace queue and slot booking access has been restored by the department."
+    _add_restriction_notice(db, student.id, "Account restriction lifted", body, {})
+    details = f"Lifted restriction and cooldown for {student.full_name} ({student.email})."
+    _write_admin_log(db, admin, "STUDENT_UNBANNED", student.id, details)
     db.commit()
     db.refresh(student)
     return AdminStudentModerationResponse(
@@ -764,6 +750,17 @@ def get_admin_settings(
     return _serialize_settings(row, reference_utc)
 
 
+def _lock_or_create_settings(db: Session, department: str) -> DepartmentSettings:
+    stmt = select(DepartmentSettings).where(DepartmentSettings.department == department)
+    # Why: Row-level lock serializes concurrent department guardrail updates cleanly.
+    row = db.execute(stmt.with_for_update()).scalar_one_or_none()
+    if row is None:
+        row = DepartmentSettings(department=department)
+        db.add(row)
+        db.flush()
+    return row
+
+
 def update_admin_settings(
     db: Session,
     admin: User,
@@ -772,34 +769,21 @@ def update_admin_settings(
 ) -> DepartmentSettingsResponse:
     """Update department-wide guardrail defaults and record an admin_logs entry."""
     reference_utc = _resolve_utc_now(now_utc)
-    # Why: Row-level lock serializes concurrent department guardrail updates cleanly.
-    row = db.execute(
-        select(DepartmentSettings)
-        .where(DepartmentSettings.department == admin.department)
-        .with_for_update()
-    ).scalar_one_or_none()
-    if row is None:
-        row = DepartmentSettings(department=admin.department)
-        db.add(row)
-        db.flush()
-
+    row = _lock_or_create_settings(db, admin.department)
     updates = payload.model_dump(exclude_none=True)
     for key, value in updates.items():
         setattr(row, key, value)
     if row.default_hours_end <= row.default_hours_start:
+        # Why: Explicit rollback clears dirty ORM attributes before returning 422.
+        db.rollback()
         raise SyncSpaceError(
             status_code=422,
             code="VALIDATION_ERROR",
             message="default_hours_end must be strictly after default_hours_start.",
         )
     row.updated_at = reference_utc
-    _write_admin_log(
-        db,
-        admin,
-        "SETTINGS_UPDATED",
-        None,
-        f"Updated department settings for {admin.department}: {', '.join(sorted(updates)) or 'no-op'}.",
-    )
+    summary = ", ".join(sorted(updates)) or "no-op"
+    _write_admin_log(db, admin, "SETTINGS_UPDATED", None, f"Updated department settings for {admin.department}: {summary}.")
     db.commit()
     db.refresh(row)
     return _serialize_settings(row, reference_utc)

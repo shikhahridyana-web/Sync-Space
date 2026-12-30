@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.config import settings
+from core.errors import SyncSpaceError
 from models.queue import QueueEntry
 from models.schedule import StatusOverride, Timetable
 from models.system import DepartmentSettings, Notification
@@ -32,6 +33,21 @@ def ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def ensure_student_not_banned(student: User, now_utc: datetime) -> None:
+    """Raise 403 ACCOUNT_RESTRICTED if the student has an active temporary Admin ban."""
+    # Why: Shared restriction check blocks banned students from queues, slots, and flags.
+    if student.banned_until is not None and ensure_utc(student.banned_until) > now_utc:
+        raise SyncSpaceError(
+            status_code=403,
+            code="ACCOUNT_RESTRICTED",
+            message="Your account is temporarily restricted from joining queues.",
+            details={
+                "banned_until": ensure_utc(student.banned_until).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "ban_reason": student.ban_reason,
+            },
+        )
 
 
 def get_campus_tz() -> tzinfo:
@@ -109,17 +125,15 @@ def expire_stale_overrides(
     # Why: Lazy cleanup with SKIP LOCKED guarantees manual overrides expire once without
     # deadlocking or blocking concurrent read polls on PostgreSQL.
     reference_utc = ensure_utc(now_utc)
-    stmt = (
-        select(StatusOverride)
-        .where(
-            StatusOverride.is_active.is_(True),
-            StatusOverride.expires_at <= reference_utc,
-        )
-        .with_for_update(skip_locked=True)
+    stmt = select(StatusOverride).where(
+        StatusOverride.is_active.is_(True),
+        StatusOverride.expires_at <= reference_utc,
     )
     if prof_id is not None:
         stmt = stmt.where(StatusOverride.prof_id == prof_id)
 
+    # Why: SKIP LOCKED expires stale overrides once without blocking concurrent read polls.
+    stmt = stmt.with_for_update(skip_locked=True)
     expired_rows = db.execute(stmt).scalars().all()
     for override in expired_rows:
         override.is_active = False
@@ -159,18 +173,15 @@ def _expire_queue_window(
 ) -> int:
     """Expire CALLED or ON_THE_WAY entries past their server UTC deadline."""
     reference_utc = ensure_utc(now_utc)
-    # Why: SKIP LOCKED ensures concurrent poll requests cannot double-increment consecutive_misses.
-    stmt = (
-        select(QueueEntry)
-        .where(
-            QueueEntry.status == status,
-            deadline_column.is_not(None),
-        )
-        .with_for_update(skip_locked=True)
+    stmt = select(QueueEntry).where(
+        QueueEntry.status == status,
+        deadline_column.is_not(None),
     )
     if prof_id is not None:
         stmt = stmt.where(QueueEntry.prof_id == prof_id)
 
+    # Why: SKIP LOCKED prevents concurrent polls from double-counting missed turns.
+    stmt = stmt.with_for_update(skip_locked=True)
     candidates = db.execute(stmt).scalars().all()
     expired_count = sum(
         1
@@ -271,14 +282,12 @@ def close_zombie_meetings(
     reference_utc = ensure_utc(now_utc)
     campus_tz = get_campus_tz()
     local_now = reference_utc.astimezone(campus_tz)
-    stmt = (
-        select(QueueEntry)
-        .where(QueueEntry.status == "IN_MEETING")
-        .with_for_update(skip_locked=True)
-    )
+    stmt = select(QueueEntry).where(QueueEntry.status == "IN_MEETING")
     if prof_id is not None:
         stmt = stmt.where(QueueEntry.prof_id == prof_id)
 
+    # Why: SKIP LOCKED prevents duplicate ZOMBIE_NUDGE alerts across concurrent polls.
+    stmt = stmt.with_for_update(skip_locked=True)
     closed_count = sum(
         1
         for entry in db.execute(stmt).scalars().all()

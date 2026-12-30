@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from core.security import get_current_user, require_student
 from database import get_db
 from models.user import User
+from schemas.common import error_responses
 from schemas.slot import (
     BookSlotRequest,
     CancelSlotRequest,
@@ -23,7 +24,11 @@ from services.slot_service import (
 router = APIRouter(prefix="/api/slots", tags=["slots"])
 
 
-@router.get("/faculty/{prof_id}", response_model=FacultySlotsListResponse)
+@router.get(
+    "/faculty/{prof_id}",
+    response_model=FacultySlotsListResponse,
+    responses=error_responses(401, 404, 422),
+)
 def get_faculty_slots(
     prof_id: int,
     from_date: date | None = Query(default=None),
@@ -41,7 +46,11 @@ def get_faculty_slots(
     )
 
 
-@router.get("/mine", response_model=StudentBookingsListResponse)
+@router.get(
+    "/mine",
+    response_model=StudentBookingsListResponse,
+    responses=error_responses(401, 403),
+)
 def get_my_slot_bookings(
     current_student: User = Depends(require_student),
     db: Session = Depends(get_db),
@@ -50,7 +59,11 @@ def get_my_slot_bookings(
     return list_student_bookings(db, current_student)
 
 
-@router.post("/{slot_id}/book", response_model=SlotActionResponse)
+@router.post(
+    "/{slot_id}/book",
+    response_model=SlotActionResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 def post_book_slot(
     slot_id: int,
     payload: BookSlotRequest,
@@ -61,7 +74,11 @@ def post_book_slot(
     return book_weekly_slot(db, current_student, slot_id, payload)
 
 
-@router.post("/{slot_id}/cancel", response_model=SlotActionResponse)
+@router.post(
+    "/{slot_id}/cancel",
+    response_model=SlotActionResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 def post_cancel_slot(
     slot_id: int,
     payload: CancelSlotRequest | None = None,

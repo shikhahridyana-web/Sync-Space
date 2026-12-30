@@ -33,6 +33,7 @@ from schemas.queue import (
 from services.health_service import format_utc_timestamp
 from services.housekeeping_service import (
     apply_missed_turn_penalty,
+    ensure_student_not_banned,
     ensure_utc,
     expire_stale_overrides,
     get_campus_tz,
@@ -92,17 +93,13 @@ def _parse_teammates(raw_json: str | None) -> list[str]:
 
 
 def _lock_professor(db: Session, prof_id: int) -> User:
-    # Why: Row-level lock on the professor serializes queue joins, calls, reorders, and
-    # cancellations for this cabin so positions remain contiguous under concurrent edits.
-    professor = db.execute(
-        select(User)
-        .where(
-            User.id == prof_id,
-            User.role == "PROFESSOR",
-            User.approval_status == "APPROVED",
-        )
-        .with_for_update()
-    ).scalar_one_or_none()
+    stmt = select(User).where(
+        User.id == prof_id,
+        User.role == "PROFESSOR",
+        User.approval_status == "APPROVED",
+    )
+    # Why: Row-level lock serializes queue joins, calls, and reorders for this cabin.
+    professor = db.execute(stmt.with_for_update()).scalar_one_or_none()
     if professor is None:
         raise SyncSpaceError(
             status_code=404,
@@ -177,16 +174,13 @@ def _assert_transition(entry: QueueEntry, target_status: str) -> None:
 
 
 def _load_waiting_locked(db: Session, prof_id: int) -> list[QueueEntry]:
-    # Why: Lock waiting rows in ascending ID order so concurrent reorders and leaves
-    # cannot deadlock or skip position re-numbering.
-    return list(
-        db.execute(
-            select(QueueEntry)
-            .where(QueueEntry.prof_id == prof_id, QueueEntry.status == "WAITING")
-            .order_by(QueueEntry.id.asc())
-            .with_for_update()
-        ).scalars().all()
+    stmt = (
+        select(QueueEntry)
+        .where(QueueEntry.prof_id == prof_id, QueueEntry.status == "WAITING")
+        .order_by(QueueEntry.id.asc())
     )
+    # Why: Lock waiting rows in ascending ID order to prevent deadlocks during reorder/leave.
+    return list(db.execute(stmt.with_for_update()).scalars().all())
 
 
 def _repack_waiting_positions(db: Session, prof_id: int) -> list[QueueEntry]:
@@ -265,6 +259,26 @@ def _entry_timestamps(entry: QueueEntry) -> dict[str, str | None]:
     }
 
 
+def _entry_identity_fields(
+    entry: QueueEntry,
+    professor: User | None,
+    student: User | None,
+    live_status: str | None,
+) -> dict[str, object]:
+    display_name, display_roll = _resolve_entry_display(entry, student)
+    return {
+        "id": entry.id,
+        "prof_id": entry.prof_id,
+        "professor_name": professor.full_name if professor else "Faculty",
+        "professor_cabin": professor.cabin_number if professor else None,
+        "professor_status": live_status or "OFFLINE",
+        "student_id": entry.student_id,
+        "student_name": display_name,
+        "student_roll": display_roll,
+        "is_walkin": entry.is_walkin,
+    }
+
+
 def _serialize_entry(
     db: Session,
     entry: QueueEntry,
@@ -278,17 +292,8 @@ def _serialize_entry(
     live_status = professor_status
     if live_status is None and professor is not None:
         live_status = _compute_status_for_professor(db, professor, now_utc).live_status
-    display_name, display_roll = _resolve_entry_display(entry, student)
     return QueueEntryResponse(
-        id=entry.id,
-        prof_id=entry.prof_id,
-        professor_name=professor.full_name if professor else "Faculty",
-        professor_cabin=professor.cabin_number if professor else None,
-        professor_status=live_status or "OFFLINE",
-        student_id=entry.student_id,
-        student_name=display_name,
-        student_roll=display_roll,
-        is_walkin=entry.is_walkin,
+        **_entry_identity_fields(entry, professor, student, live_status),
         purpose=entry.purpose,  # type: ignore[arg-type]
         purpose_note=entry.purpose_note,
         group_size=entry.group_size,
@@ -305,16 +310,7 @@ def _serialize_entry(
 
 def _check_student_ban(student: User, now_utc: datetime) -> None:
     # Why: Enforces Admin temporary restrictions before allowing any queue join or resume.
-    if student.banned_until is not None and ensure_utc(student.banned_until) > now_utc:
-        raise SyncSpaceError(
-            status_code=403,
-            code="ACCOUNT_RESTRICTED",
-            message="Your account is temporarily restricted from joining queues.",
-            details={
-                "banned_until": format_utc_timestamp(ensure_utc(student.banned_until)),
-                "ban_reason": student.ban_reason,
-            },
-        )
+    ensure_student_not_banned(student, now_utc)
 
 
 def _check_student_cooldown(student: User, now_utc: datetime) -> None:
@@ -438,17 +434,17 @@ def _validate_and_prepare_join(
     return prof_status, len(waiting_rows) + 1
 
 
-def _commit_new_join_entry(
+def _stage_join_entry(
     db: Session,
-    professor: User,
-    student: User,
+    prof_id: int,
+    student_id: int,
     payload: JoinQueueRequest,
     position: int,
     reference_utc: datetime,
-) -> QueueEntry | None:
+) -> QueueEntry:
     entry = QueueEntry(
-        prof_id=professor.id,
-        student_id=student.id,
+        prof_id=prof_id,
+        student_id=student_id,
         is_walkin=False,
         purpose=payload.purpose,
         purpose_note=payload.purpose_note,
@@ -459,19 +455,23 @@ def _commit_new_join_entry(
         created_at=reference_utc,
     )
     db.add(entry)
-    db.add(
-        QueueActionLog(
-            student_id=student.id,
-            prof_id=professor.id,
-            action="JOIN",
-            created_at=reference_utc,
-        )
-    )
+    db.add(QueueActionLog(student_id=student_id, prof_id=prof_id, action="JOIN", created_at=reference_utc))
+    return entry
+
+
+def _commit_new_join_entry(
+    db: Session,
+    professor: User,
+    student: User,
+    payload: JoinQueueRequest,
+    position: int,
+    reference_utc: datetime,
+) -> QueueEntry | None:
+    entry = _stage_join_entry(db, professor.id, student.id, payload, position, reference_utc)
     try:
         db.commit()
+    # Why: Recovers idempotently if a concurrent double-tap hits uq_active_student_prof_queue.
     except IntegrityError:
-        # Why: Recovers cleanly if a concurrent double-tap hits uq_active_student_prof_queue
-        # on another API worker between our pre-check and INSERT.
         db.rollback()
         return None
     db.refresh(entry)
@@ -603,6 +603,20 @@ def _is_zombie_nudge_active(
     return (reference_utc - started_dt) >= timedelta(minutes=zombie_nudge_mins)
 
 
+def _load_active_prof_entries(
+    db: Session,
+    prof_id: int,
+    live_status: str,
+    reference_utc: datetime,
+) -> list[QueueEntryResponse]:
+    rows = db.execute(
+        select(QueueEntry)
+        .where(QueueEntry.prof_id == prof_id, QueueEntry.status.in_(DUPLICATE_GUARD_STATUSES))
+        .order_by(QueueEntry.position.asc(), QueueEntry.id.asc())
+    ).scalars().all()
+    return [_serialize_entry(db, row, reference_utc, live_status) for row in rows]
+
+
 def get_professor_queue(
     db: Session,
     professor: User,
@@ -616,20 +630,9 @@ def get_professor_queue(
     fresh_prof, collision = _apply_collision_closing_mode(db, fresh_prof, reference_utc)
 
     prof_card = _compute_status_for_professor(db, fresh_prof, reference_utc)
-    rows = db.execute(
-        select(QueueEntry)
-        .where(
-            QueueEntry.prof_id == fresh_prof.id,
-            QueueEntry.status.in_(DUPLICATE_GUARD_STATUSES),
-        )
-        .order_by(QueueEntry.position.asc(), QueueEntry.id.asc())
-    ).scalars().all()
-    serialized = [_serialize_entry(db, row, reference_utc, prof_card.live_status) for row in rows]
+    serialized = _load_active_prof_entries(db, fresh_prof.id, prof_card.live_status, reference_utc)
     active_meeting = next((item for item in serialized if item.status == "IN_MEETING"), None)
-    called_or_walking = next(
-        (item for item in serialized if item.status in ("CALLED", "ON_THE_WAY")),
-        None,
-    )
+    called_or_walking = next((item for item in serialized if item.status in ("CALLED", "ON_THE_WAY")), None)
     return ProfessorQueueResponse(
         professor=prof_card,
         active_meeting=active_meeting,
@@ -751,8 +754,7 @@ def _auto_pause_other_student_queues(
     accepted_entry_id: int,
 ) -> int:
     """Pause every other WAITING or CALLED ticket held by this student."""
-    # Why: Lock rows in ascending ID order to avoid deadlocks when two professors call at once.
-    others = db.execute(
+    stmt = (
         select(QueueEntry)
         .where(
             QueueEntry.student_id == student_id,
@@ -760,8 +762,9 @@ def _auto_pause_other_student_queues(
             QueueEntry.status.in_(("WAITING", "CALLED")),
         )
         .order_by(QueueEntry.id.asc())
-        .with_for_update()
-    ).scalars().all()
+    )
+    # Why: Lock rows in ascending ID order to avoid deadlocks when two professors call at once.
+    others = db.execute(stmt.with_for_update()).scalars().all()
 
     affected_prof_ids: set[int] = set()
     for other in others:

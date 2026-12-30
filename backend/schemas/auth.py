@@ -1,3 +1,4 @@
+from datetime import time
 from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -10,11 +11,19 @@ DemoLoginRole = Literal[
     "PENDING_PROFESSOR",
     "RESTRICTED_STUDENT",
 ]
+ThemePreference = Literal["light", "dark"]
+DoorQrDetailLevel = Literal["MINIMAL", "STANDARD"]
 
 
 def _normalize_role_value(value: object) -> object:
     if isinstance(value, str):
         return value.strip().upper()
+    return value
+
+
+def _normalize_lower(value: object) -> object:
+    if isinstance(value, str):
+        return value.strip().lower()
     return value
 
 
@@ -146,3 +155,57 @@ class AuthMeResponse(BaseModel):
     user: UserPublicResponse
     unread_notifications: int
     server_time_utc: str
+
+
+class UserProfileResponse(BaseModel):
+    """Response shape for PATCH /api/auth/profile and /api/auth/preferences."""
+
+    user: UserPublicResponse
+    server_time_utc: str
+
+
+class UpdateProfileRequest(BaseModel):
+    """Payload for PATCH /api/auth/profile matching docs/API_SPEC.md Screen A2."""
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    roll_or_faculty_id: str | None = Field(default=None, min_length=2, max_length=50)
+    department: str | None = Field(default=None, min_length=2, max_length=80)
+    academic_year: str | None = Field(default=None, max_length=30)
+    designation: str | None = Field(default=None, max_length=80)
+    cabin_number: str | None = Field(default=None, max_length=40)
+    push_enabled: bool | None = None
+
+    @field_validator("full_name", "roll_or_faculty_id", "department", mode="before")
+    @classmethod
+    def strip_required_fields(cls, value: object) -> object:
+        return _strip_text(value)
+
+    @field_validator("academic_year", "designation", "cabin_number", mode="before")
+    @classmethod
+    def strip_optional_fields(cls, value: object) -> object:
+        return _strip_optional_text(value)
+
+
+class UpdatePreferencesRequest(BaseModel):
+    """Optional-field payload for PATCH /api/auth/preferences (S9, P7, AD3)."""
+
+    theme_preference: ThemePreference | None = None
+    push_enabled: bool | None = None
+    backup_alerts_enabled: bool | None = None
+    campus_hours_start: time | None = None
+    campus_hours_end: time | None = None
+    campus_only_visibility: bool | None = None
+    door_qr_detail_level: DoorQrDetailLevel | None = None
+    accept_window_sec: int | None = Field(default=None, ge=15, le=900)
+    arrival_window_sec: int | None = Field(default=None, ge=30, le=1800)
+    zombie_nudge_mins: int | None = Field(default=None, ge=5, le=240)
+
+    @field_validator("theme_preference", mode="before")
+    @classmethod
+    def normalize_theme(cls, value: object) -> object:
+        return _normalize_lower(value)
+
+    @field_validator("door_qr_detail_level", mode="before")
+    @classmethod
+    def normalize_qr_level(cls, value: object) -> object:
+        return _normalize_role_value(value)

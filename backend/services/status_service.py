@@ -17,12 +17,20 @@ from models.schedule import StatusOverride, Timetable, WeeklySlot
 from models.system import Notification
 from models.user import User
 from schemas.faculty import (
+    CancelTimetableBlockRequest,
+    CancelTimetableBlockResponse,
+    CreateTimetableBlockRequest,
+    CreateTimetableBlockResponse,
     FacultyCardResponse,
+    FacultyDetailResponse,
     FacultyListResponse,
     FacultyScheduleResponse,
+    FlagCabinEmptyResponse,
     ManualOverrideRequest,
     ManualOverrideResponse,
     NextClassResponse,
+    PresenceCheckInRequest,
+    PresenceCheckInResponse,
     PublicCabinResponse,
     QueueModeRequest,
     QueueModeResponse,
@@ -30,6 +38,7 @@ from schemas.faculty import (
 )
 from services.health_service import format_utc_timestamp
 from services.housekeeping_service import (
+    ensure_student_not_banned,
     ensure_utc,
     get_campus_tz,
     run_lazy_housekeeping,
@@ -240,6 +249,18 @@ def _evaluate_open_or_closed_status(
     return ComputedStatus("OFFLINE", "QUEUE_MODE", "Queue closed")
 
 
+def _after_hours_status(professor: User) -> ComputedStatus:
+    hours_range = (
+        f"{_format_time_12h(professor.campus_hours_start)} – "
+        f"{_format_time_12h(professor.campus_hours_end)}"
+    )
+    return ComputedStatus(
+        live_status="OFFLINE",
+        status_source="AFTER_HOURS",
+        status_subtitle=f"Outside campus hours ({hours_range})",
+    )
+
+
 def _evaluate_schedule_status(
     professor: User,
     local_time: time,
@@ -249,17 +270,9 @@ def _evaluate_schedule_status(
     """Resolve privacy cutoff, active timetable block, and queue-mode fallback."""
     # Priority 4 — Why: Privacy cutoff hides faculty presence outside configured campus hours.
     if _is_outside_campus_hours(professor, local_time):
-        hours_range = (
-            f"{_format_time_12h(professor.campus_hours_start)} – "
-            f"{_format_time_12h(professor.campus_hours_end)}"
-        )
-        return ComputedStatus(
-            live_status="OFFLINE",
-            status_source="AFTER_HOURS",
-            status_subtitle=f"Outside campus hours ({hours_range})",
-        )
+        return _after_hours_status(professor)
 
-    # Priority 5 — Why: Non-cancelled lectures/labs beat CLOSING_SOON because faculty are physically teaching.
+    # Priority 5 — Why: Non-cancelled lectures/labs beat CLOSING_SOON because faculty are teaching.
     active_block = _find_active_block(today_blocks, local_time)
     if active_block is not None and active_block.block_type in CLASS_BLOCK_TYPES:
         return ComputedStatus(
@@ -269,7 +282,7 @@ def _evaluate_schedule_status(
             active_block=active_block,
         )
 
-    # Priority 6 — Why: CLOSING_SOON drains the active line and blocks new joins without showing green FREE.
+    # Priority 6 — Why: CLOSING_SOON drains the line and blocks new joins without showing green FREE.
     if professor.queue_mode == "CLOSING_SOON":
         return ComputedStatus(
             live_status="CLOSING_SOON",
@@ -279,6 +292,14 @@ def _evaluate_schedule_status(
         )
 
     return _evaluate_open_or_closed_status(professor, active_block)
+
+
+def _pick_leave_override(active_overrides: list[StatusOverride]) -> StatusOverride | None:
+    admin_leave = next(
+        (row for row in active_overrides if row.set_by_role == "ADMIN" and row.status == "ON_LEAVE"),
+        None,
+    )
+    return admin_leave or next((row for row in active_overrides if row.status == "ON_LEAVE"), None)
 
 
 def _evaluate_priority_status(
@@ -291,25 +312,15 @@ def _evaluate_priority_status(
 ) -> ComputedStatus:
     """Apply the locked status priority hierarchy top-to-bottom."""
     active_overrides = _get_active_overrides(db, professor.id, now_utc)
-    leave_override = next(
-        (row for row in active_overrides if row.set_by_role == "ADMIN" and row.status == "ON_LEAVE"),
-        None,
-    ) or next(
-        (row for row in active_overrides if row.status == "ON_LEAVE"),
-        None,
-    )
-    # Priority 1 — Why: Active ON_LEAVE overrides (Admin emergency or self-declared) supersede live meetings.
+    leave_override = _pick_leave_override(active_overrides)
+    # Priority 1 — Why: Active ON_LEAVE overrides supersede live meetings and timetable blocks.
     if leave_override is not None:
         source = "ADMIN_OVERRIDE" if leave_override.set_by_role == "ADMIN" else "MANUAL_OVERRIDE"
         return _status_from_override(leave_override, campus_tz, source)
 
-    # Priority 2 — Why: An ongoing student meeting reflects real cabin occupancy over scheduled blocks.
+    # Priority 2 — Why: An ongoing student meeting reflects real cabin occupancy over schedule.
     if _has_active_meeting(db, professor.id):
-        return ComputedStatus(
-            live_status="IN_MEETING",
-            status_source="LIVE_MEETING",
-            status_subtitle=f"In Meeting • {waiting_count} waiting",
-        )
+        return ComputedStatus("IN_MEETING", "LIVE_MEETING", f"In Meeting • {waiting_count} waiting")
 
     # Priority 3 — Why: Non-expired manual overrides take precedence until server UTC expiry passes.
     if active_overrides:
@@ -394,6 +405,17 @@ def _build_next_class(today_blocks: list[Timetable], local_time: time) -> NextCl
     )
 
 
+def _faculty_identity_fields(professor: User) -> dict[str, object]:
+    return {
+        "id": professor.id,
+        "full_name": professor.full_name,
+        "designation": professor.designation,
+        "department": professor.department,
+        "cabin_number": professor.cabin_number,
+        "avatar_initials": professor.avatar_initials,
+    }
+
+
 def _compute_status_for_professor(
     db: Session,
     professor: User,
@@ -407,12 +429,7 @@ def _compute_status_for_professor(
     computed = _evaluate_priority_status(db, professor, now_utc, campus_tz, waiting, today_blocks)
     joined_entry_id = (student_entries or {}).get(professor.id)
     return FacultyCardResponse(
-        id=professor.id,
-        full_name=professor.full_name,
-        designation=professor.designation,
-        department=professor.department,
-        cabin_number=professor.cabin_number,
-        avatar_initials=professor.avatar_initials,
+        **_faculty_identity_fields(professor),
         live_status=computed.live_status,  # type: ignore[arg-type]
         status_source=computed.status_source,
         status_subtitle=computed.status_subtitle,
@@ -435,13 +452,30 @@ def compute_faculty_status(
     db: Session,
     prof_id: int,
     now_utc: datetime | None = None,
+    current_user: User | None = None,
 ) -> FacultyCardResponse:
     """Compute live faculty availability, wait estimate, and next transition from UTC time."""
     reference_utc = _resolve_utc_now(now_utc)
     # Why: Expire stale overrides before computing status so auto-fallback is deterministic.
     run_lazy_housekeeping(db, now_utc=reference_utc, prof_id=prof_id)
     professor = _get_approved_professor(db, prof_id)
-    return _compute_status_for_professor(db, professor, reference_utc)
+    student_entries = _student_active_entry_map(db, current_user)
+    return _compute_status_for_professor(db, professor, reference_utc, student_entries)
+
+
+def get_faculty_detail(
+    db: Session,
+    prof_id: int,
+    current_user: User | None = None,
+    now_utc: datetime | None = None,
+) -> FacultyDetailResponse:
+    """Return a single approved professor card plus server UTC timestamp."""
+    reference_utc = _resolve_utc_now(now_utc)
+    card = compute_faculty_status(db, prof_id, now_utc=reference_utc, current_user=current_user)
+    return FacultyDetailResponse(
+        professor=card,
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
 
 
 def _matches_filters(
@@ -589,6 +623,28 @@ def _resolve_override_expiry(
     return _resolve_custom_expiry(custom_expires_at, now_utc)
 
 
+def _add_call_cancelled_notice(
+    db: Session,
+    entry: QueueEntry,
+    professor_id: int,
+    override_status: str,
+    reason: str | None,
+    notice: str,
+) -> None:
+    if entry.student_id is None:
+        return
+    payload = {"entry_id": entry.id, "prof_id": professor_id, "override_status": override_status, "reason": reason}
+    db.add(
+        Notification(
+            user_id=entry.student_id,
+            notif_type="CALL_CANCELLED",
+            title="Call-in cancelled",
+            body=notice,
+            payload_json=json.dumps(payload),
+        )
+    )
+
+
 def _cancel_called_entries(
     db: Session,
     professor: User,
@@ -598,15 +654,9 @@ def _cancel_called_entries(
     """Cancel pending CALLED countdowns and notify students when faculty go unavailable."""
     if override_status not in UNAVAILABLE_OVERRIDE_STATUSES:
         return 0
+    stmt = select(QueueEntry).where(QueueEntry.prof_id == professor.id, QueueEntry.status == "CALLED")
     # Why: Lock pending CALLED entries so a concurrent accept_call cannot race with cancellation.
-    called_entries = db.execute(
-        select(QueueEntry)
-        .where(
-            QueueEntry.prof_id == professor.id,
-            QueueEntry.status == "CALLED",
-        )
-        .with_for_update()
-    ).scalars().all()
+    called_entries = db.execute(stmt.with_for_update()).scalars().all()
     if not called_entries:
         return 0
 
@@ -614,17 +664,7 @@ def _cancel_called_entries(
     for entry in called_entries:
         entry.status = "CANCELLED"
         entry.accept_expires_at = None
-        if entry.student_id is not None:
-            payload = {"entry_id": entry.id, "prof_id": professor.id, "override_status": override_status, "reason": reason}
-            db.add(
-                Notification(
-                    user_id=entry.student_id,
-                    notif_type="CALL_CANCELLED",
-                    title="Call-in cancelled",
-                    body=notice,
-                    payload_json=json.dumps(payload),
-                )
-            )
+        _add_call_cancelled_notice(db, entry, professor.id, override_status, reason, notice)
     return len(called_entries)
 
 
@@ -718,6 +758,307 @@ def apply_manual_override(
     )
 
 
+def clear_manual_override(
+    db: Session,
+    professor: User,
+    now_utc: datetime | None = None,
+) -> FacultyDetailResponse:
+    """Deactivate active professor overrides and restore auto-timetable availability."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Row lock prevents concurrent override creation while restoring auto-timetable mode.
+    locked_prof = db.execute(
+        select(User).where(User.id == professor.id).with_for_update()
+    ).scalar_one()
+    # Why: Lazy sweep clears expired turns/overrides before evaluating active admin leaves.
+    run_lazy_housekeeping_in_tx(db, now_utc=reference_utc, prof_id=locked_prof.id)
+    active_overrides = _get_active_overrides(db, locked_prof.id, reference_utc)
+    _ensure_no_admin_leave_conflict(active_overrides)
+    _deactivate_professor_overrides(active_overrides)
+    db.commit()
+    return FacultyDetailResponse(
+        professor=_compute_status_for_professor(db, locked_prof, reference_utc),
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _apply_away_from_checkin(
+    db: Session,
+    locked_prof: User,
+    reference_utc: datetime,
+) -> None:
+    active_overrides = _get_active_overrides(db, locked_prof.id, reference_utc)
+    _ensure_no_admin_leave_conflict(active_overrides)
+    _deactivate_professor_overrides(active_overrides)
+    away_req = ManualOverrideRequest(
+        status="AWAY",
+        expiry_rule="30_MINS",
+        reason="Marked away from cabin presence check-in",
+    )
+    _record_professor_override(db, locked_prof, away_req, reference_utc + timedelta(minutes=30))
+    _cancel_called_entries(db, locked_prof, "AWAY", away_req.reason)
+
+
+def record_presence_checkin(
+    db: Session,
+    professor: User,
+    payload: PresenceCheckInRequest,
+    now_utc: datetime | None = None,
+) -> PresenceCheckInResponse:
+    """Resolve open Cabin Empty flags via CONFIRMED_HERE or a 30-min SET_AWAY override."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lock the professor row so presence check-in and student flag/accept calls serialize.
+    locked_prof = db.execute(
+        select(User).where(User.id == professor.id).with_for_update()
+    ).scalar_one()
+    # Why: Lazy sweep clears expired overrides before checking admin leave conflicts.
+    run_lazy_housekeeping_in_tx(db, now_utc=reference_utc, prof_id=locked_prof.id)
+    # Why: Lock open cabin flags so simultaneous check-ins resolve each flag exactly once.
+    open_flags = db.execute(
+        select(CabinFlag)
+        .where(CabinFlag.prof_id == locked_prof.id, CabinFlag.resolved_at.is_(None))
+        .with_for_update()
+    ).scalars().all()
+    if payload.action == "SET_AWAY":
+        _apply_away_from_checkin(db, locked_prof, reference_utc)
+    for flag in open_flags:
+        flag.resolved_at = reference_utc
+        flag.resolution = payload.action
+    db.commit()
+    return PresenceCheckInResponse(
+        professor=_compute_status_for_professor(db, locked_prof, reference_utc),
+        resolved_flags=len(open_flags),
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _upcoming_occurrence_date(local_now: datetime, target_weekday: int, end_time: time) -> date:
+    days_ahead = (target_weekday - local_now.weekday()) % 7
+    if days_ahead == 0 and end_time <= local_now.time():
+        days_ahead = 7
+    return local_now.date() + timedelta(days=days_ahead)
+
+
+def _ensure_no_timetable_overlap(
+    db: Session,
+    prof_id: int,
+    day_of_week: int,
+    start_time: time,
+    end_time: time,
+) -> None:
+    # Why: Prevent overlapping non-cancelled blocks for the same professor on the same weekday.
+    existing = db.execute(
+        select(Timetable).where(
+            Timetable.prof_id == prof_id,
+            Timetable.day_of_week == day_of_week,
+            Timetable.is_cancelled.is_(False),
+        )
+    ).scalars().all()
+    for block in existing:
+        if start_time < block.end_time and end_time > block.start_time:
+            raise SyncSpaceError(
+                status_code=409,
+                code="CONFLICT",
+                message=f"Overlaps existing timetable block '{block.title}'.",
+            )
+
+
+def _generate_slots_for_block(
+    db: Session,
+    prof_id: int,
+    slot_date: date,
+    payload: CreateTimetableBlockRequest,
+) -> int:
+    cursor = datetime.combine(slot_date, payload.start_time)
+    limit = datetime.combine(slot_date, payload.end_time)
+    step = timedelta(minutes=payload.slot_duration_mins)
+    existing_starts = set(
+        db.execute(
+            select(WeeklySlot.start_time).where(
+                WeeklySlot.prof_id == prof_id,
+                WeeklySlot.slot_date == slot_date,
+            )
+        ).scalars().all()
+    )
+    created = 0
+    while cursor + step <= limit:
+        start_t = cursor.time()
+        end_t = (cursor + step).time()
+        if start_t not in existing_starts:
+            db.add(WeeklySlot(prof_id=prof_id, slot_date=slot_date, start_time=start_t, end_time=end_t, status="OPEN"))
+            existing_starts.add(start_t)
+            created += 1
+        cursor += step
+    return created
+
+
+def create_timetable_block(
+    db: Session,
+    professor: User,
+    payload: CreateTimetableBlockRequest,
+    now_utc: datetime | None = None,
+) -> CreateTimetableBlockResponse:
+    """Create a recurring timetable block and optionally generate upcoming weekly slots."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lock the professor row so timetable creation and slot generation serialize cleanly.
+    locked_prof = db.execute(
+        select(User).where(User.id == professor.id).with_for_update()
+    ).scalar_one()
+    _ensure_no_timetable_overlap(db, locked_prof.id, payload.day_of_week, payload.start_time, payload.end_time)
+
+    block = Timetable(
+        prof_id=locked_prof.id,
+        day_of_week=payload.day_of_week,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+        block_type=payload.block_type,
+        title=payload.title,
+        room=payload.room,
+    )
+    db.add(block)
+    db.flush()
+    local_now = reference_utc.astimezone(get_campus_tz())
+    slots_created = 0
+    if payload.generate_weekly_slots:
+        occurrence = _upcoming_occurrence_date(local_now, payload.day_of_week, payload.end_time)
+        slots_created = _generate_slots_for_block(db, locked_prof.id, occurrence, payload)
+    db.commit()
+    db.refresh(block)
+    return CreateTimetableBlockResponse(
+        block=_serialize_timetable_block(db, block, local_now),
+        slots_created=slots_created,
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _cancel_matching_slots_for_block(
+    db: Session,
+    block: Timetable,
+    professor: User,
+    occurrence: date,
+    cancel_reason: str | None,
+) -> int:
+    # Why: Lock matching OPEN/BOOKED slots so a student cannot book simultaneously during cancellation.
+    slots = db.execute(
+        select(WeeklySlot)
+        .where(
+            WeeklySlot.prof_id == professor.id,
+            WeeklySlot.slot_date == occurrence,
+            WeeklySlot.status.in_(("OPEN", "BOOKED")),
+            WeeklySlot.start_time >= block.start_time,
+            WeeklySlot.start_time < block.end_time,
+        )
+        .with_for_update()
+    ).scalars().all()
+    notified_ids: set[int] = set()
+    note = f" Reason: {cancel_reason}" if cancel_reason else ""
+    for slot in slots:
+        booked_student_id = slot.booked_by_student_id if slot.status == "BOOKED" else None
+        slot.status = "CANCELLED_BY_FACULTY"
+        slot.cancel_reason = cancel_reason
+        if booked_student_id is not None:
+            notified_ids.add(booked_student_id)
+            db.add(
+                Notification(
+                    user_id=booked_student_id,
+                    notif_type="SLOT_CANCELLED",
+                    title=f"{block.title} cancelled",
+                    body=f"{professor.full_name} cancelled {block.title} on {occurrence.isoformat()}.{note}",
+                    payload_json=json.dumps({"slot_id": slot.id, "block_id": block.id}),
+                )
+            )
+    return len(notified_ids)
+
+
+def cancel_timetable_block(
+    db: Session,
+    professor: User,
+    block_id: int,
+    payload: CancelTimetableBlockRequest,
+    now_utc: datetime | None = None,
+) -> CancelTimetableBlockResponse:
+    """Cancel a recurring timetable block, cancel upcoming matching slots, and notify students."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lock the block row so concurrent cancellations or slot generation cannot race.
+    block = db.execute(
+        select(Timetable).where(Timetable.id == block_id).with_for_update()
+    ).scalar_one_or_none()
+    if block is None:
+        raise SyncSpaceError(status_code=404, code="NOT_FOUND", message="Timetable block not found.")
+    if block.prof_id != professor.id:
+        raise SyncSpaceError(status_code=403, code="ROLE_FORBIDDEN", message="You can only cancel your own timetable blocks.")
+    if block.is_cancelled:
+        raise SyncSpaceError(status_code=409, code="CONFLICT", message="Timetable block is already cancelled.")
+
+    block.is_cancelled = True
+    block.cancel_reason = payload.cancel_reason
+    local_now = reference_utc.astimezone(get_campus_tz())
+    occurrence = _upcoming_occurrence_date(local_now, block.day_of_week, block.end_time)
+    notified = _cancel_matching_slots_for_block(db, block, professor, occurrence, payload.cancel_reason)
+    db.commit()
+    db.refresh(block)
+    return CancelTimetableBlockResponse(
+        block=_serialize_timetable_block(db, block, local_now),
+        notified_students=notified,
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
+def _notify_cabin_checkin_if_unread(
+    db: Session,
+    prof_id: int,
+    unresolved_count: int,
+) -> None:
+    if unresolved_count < 1:
+        return
+    has_unread_checkin = db.execute(
+        select(Notification.id).where(
+            Notification.user_id == prof_id,
+            Notification.notif_type == "CABIN_CHECKIN",
+            Notification.is_read.is_(False),
+        ).limit(1)
+    ).scalar_one_or_none()
+    if has_unread_checkin is None:
+        db.add(
+            Notification(
+                user_id=prof_id,
+                notif_type="CABIN_CHECKIN",
+                title="Cabin presence check requested",
+                body="A waiting student flagged your cabin as empty. Confirm you are here or set Away.",
+                payload_json=json.dumps({"prof_id": prof_id, "unresolved_empty_flags": unresolved_count}),
+            )
+        )
+
+
+def flag_cabin_empty(
+    db: Session,
+    student: User,
+    prof_id: int,
+    now_utc: datetime | None = None,
+) -> FlagCabinEmptyResponse:
+    """Log a student 'Cabin Empty?' report and alert the professor if unresolved flags exist."""
+    reference_utc = _resolve_utc_now(now_utc)
+    # Why: Lock student row so temporary Admin ban checks stay consistent during flagging.
+    locked_student = db.execute(select(User).where(User.id == student.id).with_for_update()).scalar_one()
+    # Why: Lazy sweep clears stale overrides/timers before logging a fresh presence flag.
+    run_lazy_housekeeping_in_tx(db, now_utc=reference_utc, prof_id=prof_id)
+    ensure_student_not_banned(locked_student, reference_utc)
+    professor = _get_approved_professor(db, prof_id)
+
+    flag = CabinFlag(prof_id=professor.id, student_id=locked_student.id, created_at=reference_utc)
+    db.add(flag)
+    db.flush()
+    unresolved_count = _count_unresolved_flags(db, professor.id)
+    _notify_cabin_checkin_if_unread(db, professor.id, unresolved_count)
+    db.commit()
+    db.refresh(flag)
+    return FlagCabinEmptyResponse(
+        flag_id=flag.id,
+        prof_id=professor.id,
+        unresolved_empty_flags=unresolved_count,
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )
+
+
 def _block_live_state(block: Timetable, today_weekday: int, local_time: time) -> str:
     if block.is_cancelled:
         return "CANCELLED"
@@ -798,17 +1139,24 @@ def _format_campus_hours_label(professor: User) -> str:
     return f"{start_str} – {end_str}"
 
 
+def _build_public_cabin_identity(professor: User) -> dict[str, object]:
+    return {
+        "prof_id": professor.id,
+        "full_name": professor.full_name,
+        "designation": professor.designation,
+        "department": professor.department,
+        "cabin_number": professor.cabin_number,
+        "privacy_note": "Live cabin status automatically hides outside campus hours.",
+    }
+
+
 def _build_after_hours_cabin(
     professor: User,
     hours_label: str,
     reference_utc: datetime,
 ) -> PublicCabinResponse:
     return PublicCabinResponse(
-        prof_id=professor.id,
-        full_name=professor.full_name,
-        designation=professor.designation,
-        department=professor.department,
-        cabin_number=professor.cabin_number,
+        **_build_public_cabin_identity(professor),
         live_status="OFFLINE",
         status_subtitle=f"Outside campus hours ({hours_label})",
         waiting_count=0,
@@ -816,7 +1164,6 @@ def _build_after_hours_cabin(
         next_free_estimate=f"Opens at {_format_time_12h(professor.campus_hours_start)}",
         campus_hours_label=hours_label,
         is_after_hours=True,
-        privacy_note="Live cabin status automatically hides outside campus hours.",
         server_time_utc=format_utc_timestamp(reference_utc),
     )
 
@@ -831,22 +1178,17 @@ def build_public_cabin_status(
     # Why: Lazy sweep expires stale overrides/call-ins before showing public cabin status.
     run_lazy_housekeeping(db, now_utc=reference_utc, prof_id=prof_id)
     professor = _get_approved_professor(db, prof_id)
-    local_now = reference_utc.astimezone(get_campus_tz())
     hours_label = _format_campus_hours_label(professor)
 
     # Why: Outside campus hours, force OFFLINE and zero wait count so private off-hours
     # presence is never leaked on a public unauthenticated door QR endpoint.
-    if _is_outside_campus_hours(professor, local_now.time()):
+    if _is_outside_campus_hours(professor, reference_utc.astimezone(get_campus_tz()).time()):
         return _build_after_hours_cabin(professor, hours_label, reference_utc)
 
     card = _compute_status_for_professor(db, professor, reference_utc)
     is_minimal = professor.door_qr_detail_level == "MINIMAL"
     return PublicCabinResponse(
-        prof_id=professor.id,
-        full_name=professor.full_name,
-        designation=professor.designation,
-        department=professor.department,
-        cabin_number=professor.cabin_number,
+        **_build_public_cabin_identity(professor),
         live_status=card.live_status,
         status_subtitle=card.live_status.replace("_", " ").title() if is_minimal else card.status_subtitle,
         waiting_count=card.waiting_count,
@@ -854,6 +1196,5 @@ def build_public_cabin_status(
         next_free_estimate=card.next_free_estimate,
         campus_hours_label=hours_label,
         is_after_hours=False,
-        privacy_note="Live cabin status automatically hides outside campus hours.",
         server_time_utc=format_utc_timestamp(reference_utc),
     )

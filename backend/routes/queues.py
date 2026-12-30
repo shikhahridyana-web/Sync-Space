@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from core.security import require_professor, require_student
 from database import get_db
 from models.user import User
+from schemas.common import error_responses
 from schemas.queue import (
     AcceptQueueResponse,
     EndMeetingRequest,
@@ -37,7 +38,15 @@ from services.queue_service import (
 router = APIRouter(prefix="/api/queues", tags=["queues"])
 
 
-@router.post("/join", response_model=JoinQueueResponse, status_code=201)
+@router.post(
+    "/join",
+    response_model=JoinQueueResponse,
+    status_code=201,
+    responses={
+        200: {"model": JoinQueueResponse, "description": "Idempotent duplicate join ignored"},
+        **error_responses(401, 403, 404, 409, 422, 429),
+    },
+)
 def post_join_queue(
     payload: JoinQueueRequest,
     response: Response,
@@ -51,7 +60,7 @@ def post_join_queue(
     return result
 
 
-@router.get("/mine", response_model=StudentQueuesResponse)
+@router.get("/mine", response_model=StudentQueuesResponse, responses=error_responses(401, 403))
 def get_my_queues(
     current_student: User = Depends(require_student),
     db: Session = Depends(get_db),
@@ -60,7 +69,11 @@ def get_my_queues(
     return get_student_queues(db, current_student)
 
 
-@router.get("/professor/me", response_model=ProfessorQueueResponse)
+@router.get(
+    "/professor/me",
+    response_model=ProfessorQueueResponse,
+    responses=error_responses(401, 403),
+)
 def get_my_professor_queue(
     current_professor: User = Depends(require_professor),
     db: Session = Depends(get_db),
@@ -69,7 +82,11 @@ def get_my_professor_queue(
     return get_professor_queue(db, current_professor)
 
 
-@router.patch("/professor/me/reorder", response_model=ProfessorQueueResponse)
+@router.patch(
+    "/professor/me/reorder",
+    response_model=ProfessorQueueResponse,
+    responses=error_responses(401, 403, 422),
+)
 def patch_reorder_queue(
     payload: ReorderQueueRequest,
     current_professor: User = Depends(require_professor),
@@ -79,7 +96,12 @@ def patch_reorder_queue(
     return reorder_queue(db, current_professor, payload)
 
 
-@router.post("/professor/me/walk-in", response_model=QueueActionResponse, status_code=201)
+@router.post(
+    "/professor/me/walk-in",
+    response_model=QueueActionResponse,
+    status_code=201,
+    responses=error_responses(401, 403, 409, 422),
+)
 def post_walkin_guest(
     payload: WalkInRequest,
     current_professor: User = Depends(require_professor),
@@ -89,7 +111,11 @@ def post_walkin_guest(
     return add_walkin(db, current_professor, payload)
 
 
-@router.post("/{entry_id}/leave", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/leave",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_leave_queue(
     entry_id: int,
     current_student: User = Depends(require_student),
@@ -99,7 +125,11 @@ def post_leave_queue(
     return leave_queue(db, current_student, entry_id)
 
 
-@router.post("/{entry_id}/pause", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/pause",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_pause_entry(
     entry_id: int,
     current_student: User = Depends(require_student),
@@ -109,7 +139,11 @@ def post_pause_entry(
     return pause_entry(db, current_student, entry_id)
 
 
-@router.post("/{entry_id}/resume", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/resume",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_resume_entry(
     entry_id: int,
     current_student: User = Depends(require_student),
@@ -119,7 +153,11 @@ def post_resume_entry(
     return resume_entry(db, current_student, entry_id)
 
 
-@router.post("/{entry_id}/call", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/call",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_call_entry(
     entry_id: int,
     current_professor: User = Depends(require_professor),
@@ -129,7 +167,11 @@ def post_call_entry(
     return call_entry(db, current_professor, entry_id)
 
 
-@router.post("/{entry_id}/accept", response_model=AcceptQueueResponse)
+@router.post(
+    "/{entry_id}/accept",
+    response_model=AcceptQueueResponse,
+    responses=error_responses(401, 403, 404, 409, 410),
+)
 def post_accept_call(
     entry_id: int,
     current_student: User = Depends(require_student),
@@ -139,7 +181,11 @@ def post_accept_call(
     return accept_call(db, current_student, entry_id)
 
 
-@router.post("/{entry_id}/decline", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/decline",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_decline_call(
     entry_id: int,
     current_student: User = Depends(require_student),
@@ -149,7 +195,11 @@ def post_decline_call(
     return decline_call(db, current_student, entry_id)
 
 
-@router.post("/{entry_id}/start-meeting", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/start-meeting",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_start_meeting(
     entry_id: int,
     current_professor: User = Depends(require_professor),
@@ -159,7 +209,11 @@ def post_start_meeting(
     return start_meeting(db, current_professor, entry_id)
 
 
-@router.post("/{entry_id}/end-meeting", response_model=EndMeetingResponse)
+@router.post(
+    "/{entry_id}/end-meeting",
+    response_model=EndMeetingResponse,
+    responses=error_responses(401, 403, 404, 409, 422),
+)
 def post_end_meeting(
     entry_id: int,
     payload: EndMeetingRequest | None = None,
@@ -171,7 +225,11 @@ def post_end_meeting(
     return end_meeting(db, current_professor, entry_id, call_next=call_next)
 
 
-@router.post("/{entry_id}/no-show", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/no-show",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_mark_no_show(
     entry_id: int,
     current_professor: User = Depends(require_professor),
@@ -181,7 +239,11 @@ def post_mark_no_show(
     return mark_no_show(db, current_professor, entry_id)
 
 
-@router.post("/{entry_id}/mark-unreachable", response_model=QueueActionResponse)
+@router.post(
+    "/{entry_id}/mark-unreachable",
+    response_model=QueueActionResponse,
+    responses=error_responses(401, 403, 404, 409),
+)
 def post_mark_unreachable(
     entry_id: int,
     current_professor: User = Depends(require_professor),

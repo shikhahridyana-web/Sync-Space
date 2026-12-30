@@ -27,12 +27,12 @@ from schemas.slot import (
 )
 from services.health_service import format_utc_timestamp
 from services.housekeeping_service import (
+    ensure_student_not_banned,
     ensure_utc,
     get_campus_tz,
     run_lazy_housekeeping,
     run_lazy_housekeeping_in_tx,
 )
-from services.queue_service import _check_student_ban
 from services.status_service import _get_approved_professor
 
 
@@ -92,14 +92,13 @@ def _can_view_slot_private_fields(slot: WeeklySlot, current_user: User) -> bool:
     )
 
 
-def _serialize_slot_item(
+def _build_slot_fields(
     slot: WeeklySlot,
     professor: User,
     current_user: User,
     student_names: dict[int, str],
     student_bookings: list[tuple[WeeklySlot, str]],
-    include_cancel_reason: bool = False,
-) -> WeeklySlotResponse | StudentBookingResponse:
+) -> dict[str, object]:
     is_booked_by_me = slot.status == "BOOKED" and slot.booked_by_student_id == current_user.id
     can_view_private = _can_view_slot_private_fields(slot, current_user)
     has_conflict, conflict_details = (
@@ -107,7 +106,7 @@ def _serialize_slot_item(
         if current_user.role == "STUDENT" and not is_booked_by_me
         else (False, None)
     )
-    payload = {
+    return {
         "id": slot.id,
         "prof_id": slot.prof_id,
         "professor_name": professor.full_name,
@@ -127,6 +126,17 @@ def _serialize_slot_item(
         "purpose": slot.purpose if can_view_private else None,
         "group_size": slot.group_size if can_view_private else 1,
     }
+
+
+def _serialize_slot_item(
+    slot: WeeklySlot,
+    professor: User,
+    current_user: User,
+    student_names: dict[int, str],
+    student_bookings: list[tuple[WeeklySlot, str]],
+    include_cancel_reason: bool = False,
+) -> WeeklySlotResponse | StudentBookingResponse:
+    payload = _build_slot_fields(slot, professor, current_user, student_names, student_bookings)
     if include_cancel_reason:
         return StudentBookingResponse(**payload, cancel_reason=slot.cancel_reason)
     return WeeklySlotResponse(**payload)
@@ -307,9 +317,8 @@ def _apply_slot_booking(
 def _commit_slot_booking(db: Session, slot: WeeklySlot) -> None:
     try:
         db.commit()
+    # Why: Converts DB unique-constraint collisions from concurrent workers into 409 SLOT_TAKEN.
     except IntegrityError as exc:
-        # Why: Safety net converts DB unique-constraint collisions from concurrent workers
-        # into the documented 409 SLOT_TAKEN response instead of a 500 error.
         db.rollback()
         raise SyncSpaceError(
             status_code=409,
@@ -358,7 +367,7 @@ def book_weekly_slot(
     # Why: Lazy sweep clears expired turns/bans before validating eligibility to book.
     run_lazy_housekeeping_in_tx(db, now_utc=reference_utc)
     # Why: Enforce Admin temporary restrictions before allowing scheduled slot bookings.
-    _check_student_ban(locked_student, reference_utc)
+    ensure_student_not_banned(locked_student, reference_utc)
 
     slot = _lock_slot(db, slot_id)
     if slot.status != "OPEN":

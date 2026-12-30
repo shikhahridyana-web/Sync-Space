@@ -14,6 +14,9 @@ from schemas.auth import (
     DemoLoginRole,
     LoginRequest,
     RegisterRequest,
+    UpdatePreferencesRequest,
+    UpdateProfileRequest,
+    UserProfileResponse,
     UserPublicResponse,
 )
 from services.health_service import format_utc_timestamp
@@ -92,13 +95,11 @@ def _build_token_response(user: User) -> AuthTokenResponse:
     )
 
 
-def register_user(db: Session, payload: RegisterRequest) -> AuthTokenResponse:
-    """Create a new student or pending professor account and return a signed JWT."""
+def _build_new_user(payload: RegisterRequest) -> User:
     # Why: Newly registered professors stay PENDING until Dept. Admin verifies them,
     # preventing impersonation of real faculty members.
     approval_status = "PENDING" if payload.role == "PROFESSOR" else "APPROVED"
-
-    new_user = User(
+    return User(
         full_name=payload.full_name,
         email=payload.email,
         password_hash=hash_password(payload.password),
@@ -112,12 +113,15 @@ def register_user(db: Session, payload: RegisterRequest) -> AuthTokenResponse:
         profile_completed=True,
         approval_status=approval_status,
     )
-    db.add(new_user)
 
-    # Why: Rely on the UNIQUE(email) DB constraint instead of a check-then-insert query
-    # so concurrent sign-ups with the same email atomically return 409 without race bugs.
+
+def register_user(db: Session, payload: RegisterRequest) -> AuthTokenResponse:
+    """Create a new student or pending professor account and return a signed JWT."""
+    new_user = _build_new_user(payload)
+    db.add(new_user)
     try:
         db.commit()
+    # Why: Rely on the UNIQUE(email) constraint so concurrent duplicate sign-ups return 409 safely.
     except IntegrityError as exc:
         db.rollback()
         raise SyncSpaceError(
@@ -170,5 +174,59 @@ def get_current_user_profile(db: Session, user: User) -> AuthMeResponse:
     return AuthMeResponse(
         user=serialize_user(user),
         unread_notifications=int(unread_count),
+        server_time_utc=format_utc_timestamp(datetime.now(timezone.utc)),
+    )
+
+
+def _lock_user_for_update(db: Session, user_id: int) -> User:
+    # Why: Row-level lock serializes profile and preference writes across simultaneous sessions.
+    return db.execute(select(User).where(User.id == user_id).with_for_update()).scalar_one()
+
+
+def update_user_profile(
+    db: Session,
+    user: User,
+    payload: UpdateProfileRequest,
+) -> UserProfileResponse:
+    """Update profile identity fields (Screen A2) and mark profile_completed=True."""
+    locked_user = _lock_user_for_update(db, user.id)
+    nullable_fields = {"academic_year", "designation", "cabin_number"}
+    for field_name in payload.model_fields_set:
+        value = getattr(payload, field_name)
+        if value is not None or field_name in nullable_fields:
+            setattr(locked_user, field_name, value)
+    if "full_name" in payload.model_fields_set and payload.full_name is not None:
+        locked_user.avatar_initials = _derive_avatar_initials(locked_user.full_name)
+    locked_user.profile_completed = True
+    db.commit()
+    db.refresh(locked_user)
+    return UserProfileResponse(
+        user=serialize_user(locked_user),
+        server_time_utc=format_utc_timestamp(datetime.now(timezone.utc)),
+    )
+
+
+def update_user_preferences(
+    db: Session,
+    user: User,
+    payload: UpdatePreferencesRequest,
+) -> UserProfileResponse:
+    """Update notification, theme, privacy, and faculty timer preferences (S9/P7/AD3)."""
+    locked_user = _lock_user_for_update(db, user.id)
+    updates = payload.model_dump(exclude_none=True)
+    for field_name, value in updates.items():
+        setattr(locked_user, field_name, value)
+    if locked_user.campus_hours_end <= locked_user.campus_hours_start:
+        # Why: Explicit rollback discards dirty ORM attributes before returning 422.
+        db.rollback()
+        raise SyncSpaceError(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="campus_hours_end must be strictly after campus_hours_start.",
+        )
+    db.commit()
+    db.refresh(locked_user)
+    return UserProfileResponse(
+        user=serialize_user(locked_user),
         server_time_utc=format_utc_timestamp(datetime.now(timezone.utc)),
     )
