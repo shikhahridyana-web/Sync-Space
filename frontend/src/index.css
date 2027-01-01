@@ -1,0 +1,540 @@
+@import "tailwindcss";
+
+/* Bind Tailwind dark:* utilities to the .dark class on <html> so users toggle theme manually. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Canonical SyncSpace design tokens copied verbatim from docs/DESIGN.md */
+@theme {
+  /* Core Surfaces & Borders — Light */
+  --color-light-canvas: #ECF2F0;
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-chrome: #DFECEA;
+  --color-light-surface-subtle: #F4F7F6;
+  --color-light-border-subtle: #CCE0DD;
+  --color-light-border-strong: #9EC0BC;
+
+  /* Core Surfaces & Borders — Dark */
+  --color-dark-canvas: #0C1719;
+  --color-dark-surface: #132326;
+  --color-dark-surface-chrome: #0F1D20;
+  --color-dark-surface-subtle: #1A2F33;
+  --color-dark-border-subtle: #233E43;
+  --color-dark-border-strong: #355B62;
+
+  /* Primary Brand — Light */
+  --color-light-primary: #0F666C;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-hover: #0B4E53;
+  --color-light-primary-subtle: #D3ECEA;
+
+  /* Primary Brand — Dark */
+  --color-dark-primary: #2FD0C2;
+  --color-dark-on-primary: #072225;
+  --color-dark-primary-hover: #4BE0D3;
+  --color-dark-primary-subtle: #15393B;
+
+  /* Secondary / Warm Accent — Light & Dark */
+  --color-light-accent-warm: #D45530;
+  --color-light-accent-warm-subtle: #FDECE6;
+  --color-light-accent-warm-fg: #A83B1C;
+  --color-dark-accent-warm: #F27B57;
+  --color-dark-accent-warm-subtle: #331B15;
+  --color-dark-accent-warm-fg: #FF9F82;
+
+  /* Destructive — Light & Dark */
+  --color-light-destructive: #B92B27;
+  --color-light-on-destructive: #FFFFFF;
+  --color-light-destructive-subtle: #FDECEC;
+  --color-dark-destructive: #E04F4A;
+  --color-dark-on-destructive: #191919;
+  --color-dark-destructive-subtle: #361717;
+
+  /* Text Hierarchy — Light & Dark */
+  --color-light-text-primary: #102B2F;
+  --color-light-text-secondary: #416166;
+  --color-light-text-muted: #6F8B8F;
+  --color-dark-text-primary: #ECF5F4;
+  --color-dark-text-secondary: #98B5B9;
+  --color-dark-text-muted: #658387;
+
+  /* Brand, Logo & Role Wave Constants */
+  --color-brand-highlight-sand: #F7D794;
+  --color-logo-spark-terracotta: #E8623A;
+  --color-logo-tile-ivory: #F5FAF8;
+  --color-wave-student-top: #1A968E;
+  --color-wave-student-bottom: #0F666C;
+  --color-wave-professor-top: #2A71C4;
+  --color-professor-marine: #155E75;
+  --color-wave-admin-top: #E86B43;
+  --color-wave-admin-bottom: #B83D1A;
+  --color-timer-urgent-pulse-border: #FCD34D;
+
+  /* 7-State Faculty live_status Tokens — Light */
+  --color-light-status-free-bg: #E3F5EE;
+  --color-light-status-free-fg: #0B5C41;
+  --color-light-status-free-dot: #12805C;
+  --color-light-status-closing-soon-bg: #FEF3C7;
+  --color-light-status-closing-soon-fg: #92400E;
+  --color-light-status-closing-soon-dot: #D97706;
+  --color-light-status-in-class-bg: #EBF2FE;
+  --color-light-status-in-class-fg: #1D4ED8;
+  --color-light-status-in-class-dot: #2563EB;
+  --color-light-status-in-meeting-bg: #F0ECFE;
+  --color-light-status-in-meeting-fg: #5232CC;
+  --color-light-status-in-meeting-dot: #6D4AFF;
+  --color-light-status-busy-bg: #FFEDD5;
+  --color-light-status-busy-fg: #9A3412;
+  --color-light-status-busy-dot: #C2410C;
+  --color-light-status-on-leave-bg: #E2E8F0;
+  --color-light-status-on-leave-fg: #334155;
+  --color-light-status-on-leave-dot: #475569;
+  --color-light-status-offline-bg: #E8EEEE;
+  --color-light-status-offline-fg: #4A6165;
+  --color-light-status-offline-dot: #7A8E91;
+
+  /* 7-State Faculty live_status Tokens — Dark */
+  --color-dark-status-free-bg: #103329;
+  --color-dark-status-free-fg: #6EE7B7;
+  --color-dark-status-free-dot: #34D399;
+  --color-dark-status-closing-soon-bg: #36260C;
+  --color-dark-status-closing-soon-fg: #FDE68A;
+  --color-dark-status-closing-soon-dot: #FBBF24;
+  --color-dark-status-in-class-bg: #152847;
+  --color-dark-status-in-class-fg: #93C5FD;
+  --color-dark-status-in-class-dot: #60A5FA;
+  --color-dark-status-in-meeting-bg: #231D42;
+  --color-dark-status-in-meeting-fg: #C4B5FD;
+  --color-dark-status-in-meeting-dot: #A78BFA;
+  --color-dark-status-busy-bg: #381F10;
+  --color-dark-status-busy-fg: #FDBA74;
+  --color-dark-status-busy-dot: #FB923C;
+  --color-dark-status-on-leave-bg: #1E293B;
+  --color-dark-status-on-leave-fg: #CBD5E1;
+  --color-dark-status-on-leave-dot: #94A3B8;
+  --color-dark-status-offline-bg: #162427;
+  --color-dark-status-offline-fg: #94A8AC;
+  --color-dark-status-offline-dot: #64748B;
+
+  /* Visit Purpose Tag Tokens — Light & Dark */
+  --color-light-purpose-signature-bg: #E4F4F2;
+  --color-light-purpose-signature-border: #A8D8D2;
+  --color-light-purpose-signature-fg: #0B5358;
+  --color-dark-purpose-signature-bg: #113335;
+  --color-dark-purpose-signature-border: #225D61;
+  --color-dark-purpose-signature-fg: #7CE8DF;
+
+  --color-light-purpose-project-review-bg: #EBF2FE;
+  --color-light-purpose-project-review-border: #B6CEF9;
+  --color-light-purpose-project-review-fg: #19489E;
+  --color-dark-purpose-project-review-bg: #152742;
+  --color-dark-purpose-project-review-border: #284A7D;
+  --color-dark-purpose-project-review-fg: #93C5FD;
+
+  --color-light-purpose-doubt-bg: #FEF5E4;
+  --color-light-purpose-doubt-border: #F3D39C;
+  --color-light-purpose-doubt-fg: #8A530B;
+  --color-dark-purpose-doubt-bg: #332510;
+  --color-dark-purpose-doubt-border: #6B4D1D;
+  --color-dark-purpose-doubt-fg: #FCD38D;
+
+  --color-light-purpose-grade-query-bg: #FDECE6;
+  --color-light-purpose-grade-query-border: #F5C2B2;
+  --color-light-purpose-grade-query-fg: #9C3416;
+  --color-dark-purpose-grade-query-bg: #361C15;
+  --color-dark-purpose-grade-query-border: #6E3627;
+  --color-dark-purpose-grade-query-fg: #FFA88F;
+
+  /* Typography Families (DM Sans capped at 600 per docs/DESIGN.md) */
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-brand: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-headline: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-title: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-label: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Typography Scale */
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.625rem;
+  --text-display-lg--font-weight: 600;
+  --text-display-lg--letter-spacing: -0.72px;
+
+  --text-display-lg-mobile: 1.75rem;
+  --text-display-lg-mobile--line-height: 2.125rem;
+  --text-display-lg-mobile--font-weight: 600;
+  --text-display-lg-mobile--letter-spacing: -0.56px;
+
+  --text-brand-wordmark: 1.375rem;
+  --text-brand-wordmark--line-height: 1.625rem;
+  --text-brand-wordmark--font-weight: 600;
+  --text-brand-wordmark--letter-spacing: -0.66px;
+
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 1.875rem;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.48px;
+
+  --text-headline-md: 1.125rem;
+  --text-headline-md--line-height: 1.5rem;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.27px;
+
+  --text-title-sm: 0.9375rem;
+  --text-title-sm--line-height: 1.25rem;
+  --text-title-sm--font-weight: 600;
+  --text-title-sm--letter-spacing: -0.15px;
+
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.3125rem;
+  --text-body-md--font-weight: 400;
+  --text-body-md--letter-spacing: 0px;
+
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.1875rem;
+  --text-body-sm--font-weight: 400;
+  --text-body-sm--letter-spacing: 0px;
+
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.125rem;
+  --text-label-lg--font-weight: 500;
+  --text-label-lg--letter-spacing: 0px;
+
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 0.875rem;
+  --text-label-sm--font-weight: 600;
+  --text-label-sm--letter-spacing: 0.22px;
+
+  --text-mono-timer: 2rem;
+  --text-mono-timer--line-height: 2.25rem;
+  --text-mono-timer--font-weight: 600;
+  --text-mono-timer--letter-spacing: -0.64px;
+
+  --text-mono-code: 0.75rem;
+  --text-mono-code--line-height: 1rem;
+  --text-mono-code--font-weight: 500;
+  --text-mono-code--letter-spacing: 0.24px;
+
+  /* Spacing Units (4px Base Grid) */
+  --spacing-unit-xs: 4px;
+  --spacing-unit-sm: 8px;
+  --spacing-unit-md: 12px;
+  --spacing-unit-lg: 16px;
+  --spacing-unit-xl: 24px;
+  --spacing-unit-2xl: 32px;
+  --spacing-section-gap: 48px;
+
+  /* Border Radius Scale */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-logo-tile: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-header-canopy: 20px;
+  --radius-full: 9999px;
+
+  /* Motion Timing Functions */
+  --ease-spring-tactile: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-swift: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* CSS custom properties mirror DESIGN.md for gradients, SVG fills, and imperative JS consumers. */
+:root {
+  --bg-canvas: #ECF2F0;
+  --bg-surface: #FFFFFF;
+  --bg-surface-chrome: #DFECEA;
+  --bg-surface-subtle: #F4F7F6;
+  --border-subtle: #CCE0DD;
+  --border-strong: #9EC0BC;
+  --brand-primary: #0F666C;
+  --brand-on-primary: #FFFFFF;
+  --accent-alert: #D45530;
+  --accent-warm: #F7D794;
+  --text-primary: #102B2F;
+  --text-secondary: #416166;
+  --text-muted: #6F8B8F;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #0C1719;
+  --bg-surface: #132326;
+  --bg-surface-chrome: #0F1D20;
+  --bg-surface-subtle: #1A2F33;
+  --border-subtle: #233E43;
+  --border-strong: #355B62;
+  --brand-primary: #2FD0C2;
+  --brand-on-primary: #072225;
+  --accent-alert: #F27B57;
+  --accent-warm: #F7D794;
+  --text-primary: #ECF5F4;
+  --text-secondary: #98B5B9;
+  --text-muted: #658387;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    /* Why: Use clip instead of hidden so sticky hero headers and cold-start banners stay pinned on scroll. */
+    overflow-x: clip;
+  }
+}
+
+/* Main tab canopy hero header surface from docs/DESIGN.md */
+.syncspace-hero-canopy {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(154, 240, 224, 0.14), transparent 55%),
+    linear-gradient(135deg, #06353B 0%, #0B565B 55%, #116B68 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark .syncspace-hero-canopy {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(47, 208, 194, 0.14), transparent 55%),
+    linear-gradient(135deg, #061A1E 0%, #0C363C 58%, #135456 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.syncspace-hero-sheen {
+  background: radial-gradient(circle at 16% 10%, rgba(154, 240, 224, 0.16), transparent 52%);
+  animation: sheenDrift 12s ease-in-out infinite alternate;
+}
+
+/* Utility to keep horizontal chip strips scrollable without showing mobile scrollbars. */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Motion keyframes from docs/DESIGN.md (compositor-only transform and opacity) */
+@keyframes sheenDrift {
+  0% {
+    transform: translate3d(-4%, -6%, 0) scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(8%, 4%, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes sparkBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes liveBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes closingHeartbeat {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.78;
+  }
+}
+
+@keyframes scanShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes spinLinear {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes crestSwell {
+  0% {
+    transform: scaleY(0.84) scaleX(0.96);
+  }
+  60% {
+    transform: scaleY(1.06) scaleX(1.02);
+  }
+  100% {
+    transform: scaleY(1) scaleX(1);
+  }
+}
+
+@keyframes bellSwing {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(10deg);
+  }
+  55% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes radarPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes urgentPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes microShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-4px);
+  }
+  40%, 80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes barDraw {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.wave-crest-track {
+  transition: transform 420ms var(--ease-spring-tactile);
+  will-change: transform;
+}
+
+.wave-crest-svg.is-swelling {
+  transform-origin: bottom center;
+  animation: crestSwell 420ms var(--ease-spring-tactile);
+}
+
+.bell-btn:hover svg {
+  transform-origin: top center;
+  animation: bellSwing 520ms ease-in-out;
+}
+
+.cta-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.2) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 520ms var(--ease-swift);
+  pointer-events: none;
+}
+
+.cta-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+.animate-radar-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarPulse 2.2s ease-in-out infinite;
+}
+
+.animate-spark-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkBreathe 2.4s ease-in-out infinite;
+}
+
+.animate-live-breathe {
+  animation: liveBreathe 2.2s ease-in-out infinite;
+}
+
+.animate-closing-heartbeat {
+  animation: closingHeartbeat 1.6s ease-in-out infinite;
+}
+
+/* Mandatory global reduced-motion preference from docs/DESIGN.md */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Isolate the printable Cabin Door QR poster when faculty trigger window.print(). */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #102B2F !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-door-qr,
+  #printable-door-qr * {
+    visibility: visible !important;
+  }
+  #printable-door-qr {
+    position: fixed !important;
+    inset: 24px !important;
+    border: 2px solid #102B2F !important;
+    background: #FFFFFF !important;
+    color: #102B2F !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 32px !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+}
