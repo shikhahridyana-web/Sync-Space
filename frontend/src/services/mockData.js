@@ -129,7 +129,7 @@ const SEED_USER_SPECS = [
     ban_reason: 'Repeated join/cancel queue spam',
   },
   {
-    id: 10,
+    id: 4,
     full_name: 'Dr. Vikram Rao',
     email: 'prof@syncspace.demo',
     role: 'PROFESSOR',
@@ -139,7 +139,7 @@ const SEED_USER_SPECS = [
     queue_mode: 'OPEN',
   },
   {
-    id: 11,
+    id: 5,
     full_name: 'Prof. Ananya Sen',
     email: 'sen@syncspace.demo',
     role: 'PROFESSOR',
@@ -149,7 +149,7 @@ const SEED_USER_SPECS = [
     queue_mode: 'CLOSED',
   },
   {
-    id: 12,
+    id: 6,
     full_name: 'Dr. Rajesh Iyer',
     email: 'iyer@syncspace.demo',
     role: 'PROFESSOR',
@@ -159,7 +159,7 @@ const SEED_USER_SPECS = [
     queue_mode: 'CLOSING_SOON',
   },
   {
-    id: 13,
+    id: 7,
     full_name: 'Prof. Meera Nair',
     email: 'nair@syncspace.demo',
     role: 'PROFESSOR',
@@ -169,7 +169,7 @@ const SEED_USER_SPECS = [
     queue_mode: 'CLOSED',
   },
   {
-    id: 14,
+    id: 8,
     full_name: 'Dr. Arjun Kapoor',
     email: 'pending.prof@syncspace.demo',
     role: 'PROFESSOR',
@@ -180,7 +180,7 @@ const SEED_USER_SPECS = [
     queue_mode: 'CLOSED',
   },
   {
-    id: 99,
+    id: 9,
     full_name: 'Sunita Kulkarni',
     email: 'admin@syncspace.demo',
     role: 'ADMIN',
@@ -191,7 +191,7 @@ const SEED_USER_SPECS = [
 ]
 
 const SEED_FACULTY_META_SPECS = {
-  10: {
+  4: {
     live_status: 'FREE',
     status_source: 'AUTO_TIMETABLE',
     status_subtitle: 'Office Hours until 06:00 PM',
@@ -202,7 +202,7 @@ const SEED_FACULTY_META_SPECS = {
       room: 'Room 402',
     },
   },
-  11: {
+  5: {
     live_status: 'IN_CLASS',
     status_source: 'AUTO_TIMETABLE',
     status_subtitle: 'In Lecture · Free at 04:00 PM',
@@ -213,7 +213,7 @@ const SEED_FACULTY_META_SPECS = {
       room: 'Room 204',
     },
   },
-  12: {
+  6: {
     live_status: 'CLOSING_SOON',
     status_source: 'AUTO_TIMETABLE',
     status_subtitle: 'Draining current line before class',
@@ -224,7 +224,7 @@ const SEED_FACULTY_META_SPECS = {
       room: 'Hall 101',
     },
   },
-  13: {
+  7: {
     live_status: 'BUSY',
     status_source: 'MANUAL_OVERRIDE',
     status_subtitle: 'Urgent department phone call',
@@ -237,7 +237,7 @@ const SEED_FACULTY_META_SPECS = {
       room: 'Room 305',
     },
   },
-  14: {
+  8: {
     live_status: 'OFFLINE',
     status_source: 'AUTO_TIMETABLE',
     status_subtitle: 'Pending department verification',
@@ -249,7 +249,7 @@ const SEED_FACULTY_META_SPECS = {
 const SEED_TIMETABLE_SPECS = [
   {
     id: 101,
-    prof_id: 10,
+    prof_id: 4,
     day_offset: 0,
     start_time: '08:30:00',
     end_time: '18:00:00',
@@ -260,7 +260,7 @@ const SEED_TIMETABLE_SPECS = [
   },
   {
     id: 102,
-    prof_id: 10,
+    prof_id: 4,
     day_offset: 1,
     start_time: '10:00:00',
     end_time: '11:00:00',
@@ -271,7 +271,7 @@ const SEED_TIMETABLE_SPECS = [
   },
   {
     id: 103,
-    prof_id: 11,
+    prof_id: 5,
     day_offset: 0,
     start_time: '14:00:00',
     end_time: '15:30:00',
@@ -283,7 +283,7 @@ const SEED_TIMETABLE_SPECS = [
   },
   {
     id: 104,
-    prof_id: 12,
+    prof_id: 6,
     day_offset: 0,
     start_time: '16:00:00',
     end_time: '17:00:00',
@@ -294,7 +294,7 @@ const SEED_TIMETABLE_SPECS = [
   },
   {
     id: 105,
-    prof_id: 13,
+    prof_id: 7,
     day_offset: 0,
     start_time: '17:00:00',
     end_time: '18:00:00',
@@ -306,11 +306,11 @@ const SEED_TIMETABLE_SPECS = [
 ]
 
 const SEED_SLOT_SPECS = [
-  { id: 301, prof_id: 10, day_offset: 1, start_time: '10:30:00', end_time: '11:00:00' },
-  { id: 302, prof_id: 10, day_offset: 2, start_time: '15:00:00', end_time: '15:30:00' },
+  { id: 301, prof_id: 4, day_offset: 1, start_time: '10:30:00', end_time: '11:00:00' },
+  { id: 302, prof_id: 4, day_offset: 2, start_time: '15:00:00', end_time: '15:30:00' },
   {
     id: 303,
-    prof_id: 11,
+    prof_id: 5,
     day_offset: 1,
     start_time: '11:00:00',
     end_time: '11:30:00',
@@ -319,15 +319,15 @@ const SEED_SLOT_SPECS = [
     purpose: 'DOUBT',
     purpose_note: 'Process scheduling numericals',
   },
-  { id: 304, prof_id: 11, day_offset: 1, start_time: '14:00:00', end_time: '14:30:00' },
-  { id: 305, prof_id: 11, day_offset: 2, start_time: '15:00:00', end_time: '15:30:00' },
-  { id: 306, prof_id: 11, day_offset: 3, start_time: '11:00:00', end_time: '11:30:00' },
-  { id: 307, prof_id: 11, day_offset: 4, start_time: '16:00:00', end_time: '16:30:00' },
-  { id: 308, prof_id: 12, day_offset: 2, start_time: '11:00:00', end_time: '11:30:00' },
-  { id: 309, prof_id: 12, day_offset: 1, start_time: '11:00:00', end_time: '11:30:00' },
+  { id: 304, prof_id: 5, day_offset: 1, start_time: '14:00:00', end_time: '14:30:00' },
+  { id: 305, prof_id: 5, day_offset: 2, start_time: '15:00:00', end_time: '15:30:00' },
+  { id: 306, prof_id: 5, day_offset: 3, start_time: '11:00:00', end_time: '11:30:00' },
+  { id: 307, prof_id: 5, day_offset: 4, start_time: '16:00:00', end_time: '16:30:00' },
+  { id: 308, prof_id: 6, day_offset: 2, start_time: '11:00:00', end_time: '11:30:00' },
+  { id: 309, prof_id: 6, day_offset: 1, start_time: '11:00:00', end_time: '11:30:00' },
   {
     id: 310,
-    prof_id: 13,
+    prof_id: 7,
     day_offset: -1,
     start_time: '16:00:00',
     end_time: '16:30:00',
@@ -342,7 +342,7 @@ const SEED_SLOT_SPECS = [
 const SEED_QUEUE_SPECS = [
   {
     id: 54,
-    prof_id: 10,
+    prof_id: 4,
     student_id: 2,
     purpose: 'DOUBT',
     purpose_note: 'Dynamic programming memoization check',
@@ -351,7 +351,7 @@ const SEED_QUEUE_SPECS = [
   },
   {
     id: 55,
-    prof_id: 10,
+    prof_id: 4,
     student_id: 1,
     purpose: 'PROJECT_REVIEW',
     purpose_note: 'Sprint 2 API contract review',
@@ -362,7 +362,7 @@ const SEED_QUEUE_SPECS = [
   },
   {
     id: 56,
-    prof_id: 10,
+    prof_id: 4,
     student_id: null,
     walkin_name: 'Rohan Verma',
     walkin_roll: '25CS1102',
@@ -374,7 +374,7 @@ const SEED_QUEUE_SPECS = [
   },
   {
     id: 57,
-    prof_id: 12,
+    prof_id: 6,
     student_id: null,
     walkin_name: 'Neha Joshi',
     walkin_roll: '25CS1076',
@@ -456,11 +456,15 @@ function buildSeedQueueEntries() {
   }))
 }
 
+// Why: Mirror backend DepartmentSettingsResponse field names at the top level verbatim.
 const SEED_DEPARTMENT_SETTINGS = {
-  campus_hours_start: '08:30:00',
-  campus_hours_end: '18:00:00',
+  department: 'Computer Science & Engineering',
+  default_hours_start: '08:30:00',
+  default_hours_end: '18:00:00',
   max_active_queues_per_student: MAX_ACTIVE_QUEUES,
   missed_turn_cooldown_mins: COOLDOWN_MINUTES,
+  spam_window_mins: 5,
+  spam_max_actions: RATE_LIMIT_MAX_ACTIONS,
   override_audit_alerts: true,
 }
 
@@ -499,14 +503,16 @@ function createInitialState() {
     adminLogs: [
       {
         id: 1,
+        admin_id: 9,
         admin_name: 'Sunita Kulkarni',
-        action: 'BAN_STUDENT',
-        target_name: 'Kabir Verma (25CS1099)',
-        reason: 'Repeated join/cancel queue spam',
+        action_type: 'STUDENT_BANNED',
+        target_user_id: 3,
+        target_user_name: 'Kabir Verma (25CS1099)',
+        details: 'Repeated join/cancel queue spam',
         created_at: addMinutesIso(-120),
       },
     ],
-    settings: { ...SEED_DEPARTMENT_SETTINGS },
+    settings: { ...SEED_DEPARTMENT_SETTINGS, updated_at: toUtcIso() },
     nextId: 500,
   }
 }
@@ -670,18 +676,19 @@ function findOverlappingSlot(studentId, targetSlot) {
   )
 }
 
+// Why: Match backend WeeklySlotResponse.conflict_details plain-string format verbatim.
 function formatConflictDetails(conflict) {
   if (!conflict) {
     return null
   }
   const conflictProf = findProfessorById(conflict.prof_id)
-  return {
-    slot_id: conflict.id,
-    professor_name: conflictProf ? conflictProf.full_name : 'Faculty',
-    slot_date: conflict.slot_date,
-    start_time: conflict.start_time,
-    end_time: conflict.end_time,
+  let profName = 'another booking'
+  if (conflictProf) {
+    profName = conflictProf.full_name
   }
+  const startHm = String(conflict.start_time || '').slice(0, 5)
+  const endHm = String(conflict.end_time || '').slice(0, 5)
+  return `Conflicts with ${profName} (${startHm}–${endHm})`
 }
 
 function serializeSlot(slot, viewerUser = null) {
@@ -846,11 +853,12 @@ function handleAuthLogin(body) {
 }
 
 function handleDemoLogin(body) {
+  // Why: Seeded demo IDs match backend/seed.py order (students 1-3, faculty 4-8, admin 9).
   const roleMap = {
     STUDENT: 1,
-    PROFESSOR: 10,
-    ADMIN: 99,
-    PENDING_PROFESSOR: 14,
+    PROFESSOR: 4,
+    ADMIN: 9,
+    PENDING_PROFESSOR: 8,
     RESTRICTED_STUDENT: 3,
   }
   const user = roleMap[body?.role] ? findUserById(roleMap[body.role]) : null
@@ -1606,24 +1614,53 @@ function forceClearProfessorQueue(prof, reason) {
   meta.mock_class_collision = null
 }
 
+// Why: Match backend AdminFacultyItem verbatim including zombie warning metadata.
 function serializeAdminProfessor(prof, adminUser) {
   const card = serializeFacultyCard(prof, adminUser)
   const activeMeeting = state.queueEntries.find(
     (row) => row.prof_id === prof.id && row.status === 'IN_MEETING',
   )
-  if (!activeMeeting?.meeting_started_at) return card
-  const elapsedMins = Math.max(
-    0,
-    Math.floor((Date.now() - Date.parse(activeMeeting.meeting_started_at)) / 60000),
-  )
+  let activeMeetingEntryId = null
+  let activeMeetingDurationMins = null
+  let isZombieWarning = false
+  if (activeMeeting && activeMeeting.meeting_started_at) {
+    activeMeetingEntryId = activeMeeting.id
+    const elapsedMs = Date.now() - Date.parse(activeMeeting.meeting_started_at)
+    activeMeetingDurationMins = Math.max(0, Math.floor(elapsedMs / 60000))
+    isZombieWarning = activeMeetingDurationMins >= 25
+  }
   return {
     ...card,
-    active_meeting_started_at: activeMeeting.meeting_started_at,
-    active_meeting_mins: elapsedMins,
+    email: prof.email,
+    approval_status: prof.approval_status,
+    active_meeting_entry_id: activeMeetingEntryId,
+    active_meeting_duration_mins: activeMeetingDurationMins,
+    is_zombie_warning: isZombieWarning,
   }
 }
 
 const VALID_BLOCK_TYPES = new Set(['LECTURE', 'LAB', 'OFFICE_HOURS'])
+
+const ADMIN_FACULTY_ACTION_TYPES = {
+  approve: 'FACULTY_APPROVED',
+  reject: 'FACULTY_REJECTED',
+  leave: 'EMERGENCY_LEAVE',
+  'reset-queue': 'RESET_QUEUE',
+}
+
+function pushAdminLog(adminUser, actionType, targetUserId, targetUserName, details) {
+  // Why: Mirror backend AdminLogItem fields verbatim across all 8 action_type enum values.
+  state.adminLogs.unshift({
+    id: takeNextId(),
+    admin_id: adminUser.id,
+    admin_name: adminUser.full_name,
+    action_type: actionType,
+    target_user_id: targetUserId,
+    target_user_name: targetUserName,
+    details,
+    created_at: toUtcIso(),
+  })
+}
 
 function normalizeTimeValue(raw) {
   const trimmed = String(raw || '').trim()
@@ -1632,27 +1669,52 @@ function normalizeTimeValue(raw) {
   return ''
 }
 
+// Why: Match backend TimetableConflictItem object shape for POST /api/admin/timetables/bulk.
+function buildConflictItem(block, index, reason, message) {
+  const rawDow = block?.day_of_week
+  let dayOfWeek = 0
+  if (rawDow !== null && rawDow !== undefined && String(rawDow).trim() !== '' && Number.isInteger(Number(rawDow))) {
+    dayOfWeek = Number(rawDow)
+  }
+  return {
+    index,
+    prof_email: String(block?.prof_email || '').trim(),
+    day_of_week: dayOfWeek,
+    start_time: normalizeTimeValue(block?.start_time) || String(block?.start_time || ''),
+    end_time: normalizeTimeValue(block?.end_time) || String(block?.end_time || ''),
+    room: String(block?.room || '').trim(),
+    reason,
+    message,
+  }
+}
+
+function parseDayOfWeek(rawDow) {
+  // Why: Reject null or blank day_of_week explicitly because Number(null) and Number('') coerce to 0 (Monday).
+  if (rawDow === null || rawDow === undefined || String(rawDow).trim() === '') {
+    return NaN
+  }
+  return Number(rawDow)
+}
+
 function validateBlockFields(block, index) {
   const issues = []
   const label = `Row ${index + 1}`
+  const addIssue = (reason, msg) => issues.push(buildConflictItem(block, index, reason, `${label}: ${msg}`))
   const email = String(block?.prof_email || '').trim().toLowerCase()
   const prof = state.users.find((u) => u.role === 'PROFESSOR' && u.email.toLowerCase() === email)
-  if (!prof) issues.push(`${label}: unknown faculty email "${block?.prof_email || ''}"`)
-  const rawDow = block?.day_of_week
-  // Why: Reject null or blank day_of_week explicitly because Number(null) and Number('') coerce to 0 (Monday).
-  const dow =
-    rawDow === null || rawDow === undefined || String(rawDow).trim() === ''
-      ? NaN
-      : Number(rawDow)
-  if (!Number.isInteger(dow) || dow < 0 || dow > 6) issues.push(`${label}: day_of_week must be 0–6`)
+  if (!prof) addIssue('UNKNOWN_FACULTY', `unknown faculty email "${block?.prof_email || ''}"`)
+  const dow = parseDayOfWeek(block?.day_of_week)
+  if (!Number.isInteger(dow) || dow < 0 || dow > 6) addIssue('INVALID_DAY', 'day_of_week must be 0–6')
   const start = normalizeTimeValue(block?.start_time)
   const end = normalizeTimeValue(block?.end_time)
-  if (!start || !end || start >= end) issues.push(`${label}: start_time must be before end_time`)
+  if (!start || !end || start >= end) addIssue('INVALID_TIME_RANGE', 'start_time must be before end_time')
   const blockType = String(block?.block_type || '').toUpperCase()
-  if (!VALID_BLOCK_TYPES.has(blockType)) issues.push(`${label}: invalid block_type "${block?.block_type || ''}"`)
-  if (!String(block?.title || '').trim()) issues.push(`${label}: title is required`)
-  if (!String(block?.room || '').trim()) issues.push(`${label}: room is required`)
-  return { issues, normalized: { prof, dow, start, end, blockType, title: String(block?.title || '').trim(), room: String(block?.room || '').trim() } }
+  if (!VALID_BLOCK_TYPES.has(blockType)) addIssue('INVALID_BLOCK_TYPE', `invalid block_type "${block?.block_type || ''}"`)
+  const title = String(block?.title || '').trim()
+  const room = String(block?.room || '').trim()
+  if (!title) addIssue('MISSING_TITLE', 'title is required')
+  if (!room) addIssue('MISSING_ROOM', 'room is required')
+  return { issues, normalized: { prof, dow, start, end, blockType, title, room, rawBlock: block } }
 }
 
 function findTimetableOverlaps(entry, index, existingRows, batchRows) {
@@ -1666,17 +1728,19 @@ function findTimetableOverlaps(entry, index, existingRows, batchRows) {
     if (row.is_cancelled || row.day_of_week !== entry.dow) return
     if (!overlaps(entry.start, entry.end, row.start_time, row.end_time)) return
     if (row.prof_id === entry.prof.id) {
-      conflicts.push(`${label}: ${entry.prof.full_name} already has "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`)
+      const msg = `${label}: ${entry.prof.full_name} already has "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`
+      conflicts.push(buildConflictItem(entry.rawBlock, index, 'FACULTY_OVERLAP', msg))
     } else if (String(row.room || '').toLowerCase() === roomKey) {
-      conflicts.push(`${label}: room ${entry.room} is booked by "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`)
+      const msg = `${label}: room ${entry.room} is booked by "${row.title}" (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)})`
+      conflicts.push(buildConflictItem(entry.rawBlock, index, 'ROOM_OVERLAP', msg))
     }
   })
   batchRows.forEach((prev, prevIdx) => {
     if (prev.dow !== entry.dow || !overlaps(entry.start, entry.end, prev.start, prev.end)) return
     if (prev.prof.id === entry.prof.id) {
-      conflicts.push(`${label}: overlaps Row ${prevIdx + 1} for ${entry.prof.full_name}`)
+      conflicts.push(buildConflictItem(entry.rawBlock, index, 'FACULTY_OVERLAP', `${label}: overlaps Row ${prevIdx + 1} for ${entry.prof.full_name}`))
     } else if (prev.room.toLowerCase() === roomKey) {
-      conflicts.push(`${label}: room ${entry.room} overlaps Row ${prevIdx + 1}`)
+      conflicts.push(buildConflictItem(entry.rawBlock, index, 'ROOM_OVERLAP', `${label}: room ${entry.room} overlaps Row ${prevIdx + 1}`))
     }
   })
   return conflicts
@@ -1718,14 +1782,13 @@ function handleBulkTimetables(body, adminUser) {
       booked_slots_count: 0,
     })
   })
-  state.adminLogs.unshift({
-    id: takeNextId(),
-    admin_name: adminUser.full_name,
-    action: 'BULK_TIMETABLE',
-    target_name: `${validated.length} timetable block(s)`,
-    reason: 'Published validated semester timetable batch',
-    created_at: toUtcIso(),
-  })
+  pushAdminLog(
+    adminUser,
+    'BULK_TIMETABLE_UPLOAD',
+    null,
+    `${validated.length} timetable block(s)`,
+    'Published validated semester timetable batch',
+  )
   return okResponse(200, { valid: true, conflicts: [], inserted_count: validated.length })
 }
 
@@ -1744,14 +1807,7 @@ function handleAdminFacultyAction(profId, action, body, adminUser) {
   } else if (action === 'reset-queue') {
     forceClearProfessorQueue(prof, body?.reason?.trim() || 'Force-cleared stuck queue by admin')
   }
-  state.adminLogs.unshift({
-    id: takeNextId(),
-    admin_name: adminUser.full_name,
-    action: action.toUpperCase().replace('-', '_'),
-    target_name: prof.full_name,
-    reason,
-    created_at: toUtcIso(),
-  })
+  pushAdminLog(adminUser, ADMIN_FACULTY_ACTION_TYPES[action] || action, prof.id, prof.full_name, reason)
   return okResponse(200, { professor: serializeAdminProfessor(prof, adminUser) })
 }
 
@@ -1759,25 +1815,46 @@ function handleAdminStudentAction(studentId, action, body, adminUser) {
   const student = findUserById(studentId)
   if (!student || student.role !== 'STUDENT') return errorResponse(404, 'NOT_FOUND', 'Student not found.')
   const reason = body?.reason?.trim() || 'Repeated queue misuse'
+  let actionType = 'STUDENT_UNBANNED'
+  let logDetails = body?.reason?.trim() || 'Restriction/cooldown lifted by admin'
   if (action === 'ban') {
     student.banned_until = addMinutesIso(Number(body?.duration_hours || 24) * 60)
     student.ban_reason = reason
     drainBannedStudentQueues(student, reason)
+    actionType = 'STUDENT_BANNED'
+    logDetails = reason
   } else {
     student.banned_until = null
     student.ban_reason = null
     student.cooldown_until = null
     student.consecutive_misses = 0
   }
-  state.adminLogs.unshift({
-    id: takeNextId(),
-    admin_name: adminUser.full_name,
-    action: action === 'ban' ? 'BAN_STUDENT' : 'UNBAN_STUDENT',
-    target_name: `${student.full_name}${student.roll_or_faculty_id ? ` (${student.roll_or_faculty_id})` : ''}`,
-    reason: body?.reason?.trim() || (action === 'ban' ? reason : 'Restriction/cooldown lifted by admin'),
-    created_at: toUtcIso(),
-  })
-  return okResponse(200, { student })
+  let targetLabel = student.full_name
+  if (student.roll_or_faculty_id) {
+    targetLabel = `${student.full_name} (${student.roll_or_faculty_id})`
+  }
+  pushAdminLog(adminUser, actionType, student.id, targetLabel, logDetails)
+  return okResponse(200, { student: serializeFlaggedStudent(student), drained_queue_count: 0 })
+}
+
+function serializeFlaggedStudent(student) {
+  // Why: Mirror backend FlaggedStudentItem fields including recent_spam_actions.
+  const cutoffMs = Date.now() - RATE_LIMIT_WINDOW_MS
+  const recentSpamActions = state.actionLogs.filter(
+    (log) => log.student_id === student.id && log.timestamp_ms >= cutoffMs,
+  ).length
+  return {
+    id: student.id,
+    full_name: student.full_name,
+    email: student.email,
+    department: student.department,
+    roll_or_faculty_id: student.roll_or_faculty_id,
+    consecutive_misses: student.consecutive_misses,
+    recent_spam_actions: recentSpamActions,
+    cooldown_until: student.cooldown_until,
+    banned_until: student.banned_until,
+    ban_reason: student.ban_reason,
+  }
 }
 
 function isStudentFlaggedOrCoolingDown(student) {
@@ -1788,15 +1865,17 @@ function isStudentFlaggedOrCoolingDown(student) {
   return student.consecutive_misses > 0 || hasActiveBan || hasActiveCooldown
 }
 
-function handleUpdateAdminSettings(body) {
-  const nextStart = body?.campus_hours_start ?? state.settings.campus_hours_start
-  const nextEnd = body?.campus_hours_end ?? state.settings.campus_hours_end
+function handleUpdateAdminSettings(body, adminUser) {
+  const nextStart = body?.default_hours_start ?? state.settings.default_hours_start
+  const nextEnd = body?.default_hours_end ?? state.settings.default_hours_end
   // Why: Enforce valid working-hours ordering so after-hours Door QR privacy cutoffs never invert.
   if (nextStart >= nextEnd) {
     return errorResponse(422, 'VALIDATION_ERROR', 'Campus start time must be earlier than end time.')
   }
-  Object.assign(state.settings, body || {})
-  return okResponse(200, { settings: state.settings })
+  Object.assign(state.settings, body || {}, { updated_at: toUtcIso() })
+  pushAdminLog(adminUser, 'SETTINGS_UPDATED', null, null, 'Updated department guardrails and hours')
+  // Why: Return DepartmentSettingsResponse directly at top level with no .settings wrapper.
+  return okResponse(200, { ...state.settings })
 }
 
 function handleAdminRoute(method, path, body, authToken) {
@@ -1807,20 +1886,22 @@ function handleAdminRoute(method, path, body, authToken) {
   if (method === 'GET' && path === '/api/admin/overview') {
     return okResponse(200, {
       pending_faculty: state.users.filter((u) => u.role === 'PROFESSOR' && u.approval_status === 'PENDING'),
-      professors: state.users
+      faculty: state.users
         .filter((u) => u.role === 'PROFESSOR' && u.approval_status === 'APPROVED')
         .map((p) => serializeAdminProfessor(p, auth.user)),
-      admin_logs: state.adminLogs,
+      recent_logs: state.adminLogs,
     })
   }
   if (method === 'POST' && path === '/api/admin/timetables/bulk') {
     return handleBulkTimetables(body, auth.user)
   }
   if (method === 'GET' && path === '/api/admin/flagged-students') {
-    return okResponse(200, { flagged_students: state.users.filter(isStudentFlaggedOrCoolingDown) })
+    return okResponse(200, {
+      students: state.users.filter(isStudentFlaggedOrCoolingDown).map(serializeFlaggedStudent),
+    })
   }
-  if (method === 'GET' && path === '/api/admin/settings') return okResponse(200, { settings: state.settings })
-  if (method === 'PATCH' && path === '/api/admin/settings') return handleUpdateAdminSettings(body)
+  if (method === 'GET' && path === '/api/admin/settings') return okResponse(200, { ...state.settings })
+  if (method === 'PATCH' && path === '/api/admin/settings') return handleUpdateAdminSettings(body, auth.user)
   const facultyMatch = path.match(/^\/api\/admin\/faculty\/(\d+)\/(approve|reject|leave|reset-queue)$/)
   if (method === 'POST' && facultyMatch) return handleAdminFacultyAction(facultyMatch[1], facultyMatch[2], body, auth.user)
   const studentMatch = path.match(/^\/api\/admin\/students\/(\d+)\/(ban|unban)$/)
@@ -1884,30 +1965,30 @@ export function mockSimulateProfBusyDuringCall(studentId = 1) {
 }
 
 export function mockSimulateSecondOpenQueue(studentId = 1) {
-  const backupProf = findProfessorById(13)
+  const backupProf = findProfessorById(7)
   if (!backupProf) return null
   backupProf.queue_mode = 'OPEN'
-  state.facultyMeta[13].live_status = 'FREE'
-  state.facultyMeta[13].status_subtitle = 'Extra office hours (mock demo)'
-  state.facultyMeta[13].override_expires_at = null
-  state.facultyMeta[13].override_reason = null
+  state.facultyMeta[7].live_status = 'FREE'
+  state.facultyMeta[7].status_subtitle = 'Extra office hours (mock demo)'
+  state.facultyMeta[7].override_expires_at = null
+  state.facultyMeta[7].override_reason = null
   // Also make Prof. Ananya Sen open so user can test attempting a 3rd join (409 QUEUE_CAP_EXCEEDED).
-  const thirdProf = findProfessorById(11)
+  const thirdProf = findProfessorById(5)
   if (thirdProf) {
     thirdProf.queue_mode = 'OPEN'
-    state.facultyMeta[11].live_status = 'FREE'
-    state.facultyMeta[11].status_subtitle = 'Office hours open (mock demo)'
+    state.facultyMeta[5].live_status = 'FREE'
+    state.facultyMeta[5].status_subtitle = 'Office hours open (mock demo)'
   }
   const existing = state.queueEntries.find(
     (entry) =>
       entry.student_id === Number(studentId) &&
-      entry.prof_id === 13 &&
+      entry.prof_id === 7 &&
       NON_TERMINAL_QUEUE_STATUSES.has(entry.status),
   )
   if (existing) return serializeQueueEntry(existing)
-  const waitingCount = state.queueEntries.filter((e) => e.prof_id === 13 && e.status === 'WAITING').length
+  const waitingCount = state.queueEntries.filter((e) => e.prof_id === 7 && e.status === 'WAITING').length
   const entry = buildNewQueueEntry(
-    13,
+    7,
     Number(studentId),
     { purpose: 'SIGNATURE', purpose_note: 'Bonus lab form', group_size: 1, teammates: [] },
     waitingCount + 1,
@@ -1953,7 +2034,7 @@ export function mockClearCooldown(studentId = 1) {
 }
 
 /* ---------------- USE_MOCK-only Professor Scenario Simulators ---------------- */
-export function mockSimulateZombieMeeting(profId = 10) {
+export function mockSimulateZombieMeeting(profId = 4) {
   const id = Number(profId)
   let meeting = state.queueEntries.find((row) => row.prof_id === id && row.status === 'IN_MEETING')
   if (!meeting) {
@@ -1967,7 +2048,7 @@ export function mockSimulateZombieMeeting(profId = 10) {
   return serializeQueueEntry(meeting)
 }
 
-export function mockSimulatePreClassWarning(profId = 10) {
+export function mockSimulatePreClassWarning(profId = 4) {
   const id = Number(profId)
   const prof = findProfessorById(id)
   if (!prof) return null
@@ -1976,31 +2057,32 @@ export function mockSimulatePreClassWarning(profId = 10) {
     room: 'Room 402',
     start_time: '14:00:00',
   }
+  // Why: Match backend ClassCollisionWarning fields verbatim.
   state.facultyMeta[id].mock_class_collision = {
     title: nextClass.title,
+    start_time: nextClass.start_time,
     room: nextClass.room,
-    starts_at_utc: addMinutesIso(5),
-    minutes_away: 5,
+    minutes_until_start: 5,
   }
   prof.queue_mode = 'CLOSING_SOON'
   return state.facultyMeta[id].mock_class_collision
 }
 
-export function mockClearPreClassWarning(profId = 10) {
+export function mockClearPreClassWarning(profId = 4) {
   const id = Number(profId)
   if (!state.facultyMeta[id]) return false
   state.facultyMeta[id].mock_class_collision = null
   return true
 }
 
-export function mockSimulateEmptyCabinFlag(profId = 10) {
+export function mockSimulateEmptyCabinFlag(profId = 4) {
   const id = Number(profId)
   if (!state.facultyMeta[id]) return 0
   state.facultyMeta[id].unresolved_empty_flags += 1
   return state.facultyMeta[id].unresolved_empty_flags
 }
 
-export function mockSimulateUnreachableCall(profId = 10) {
+export function mockSimulateUnreachableCall(profId = 4) {
   const id = Number(profId)
   let target = state.queueEntries.find((row) => row.prof_id === id && row.status === 'CALLED')
   if (!target) {
@@ -2019,14 +2101,14 @@ export function mockSimulateUnreachableCall(profId = 10) {
 
 /* ---------------- USE_MOCK-only Admin & Public QR Scenario Simulators ---------------- */
 // Why: Strictly isolated behind USE_MOCK === true callers; never shipped against the live backend.
-export function mockToggleCabinAfterHours(profId = 10) {
+export function mockToggleCabinAfterHours(profId = 4) {
   const meta = state.facultyMeta[Number(profId)]
   if (!meta) return null
   meta.is_after_hours = !meta.is_after_hours
   return meta.is_after_hours
 }
 
-export function mockSimulateStuckMeeting(profId = 13, minsAgo = 52) {
+export function mockSimulateStuckMeeting(profId = 7, minsAgo = 52) {
   const id = Number(profId)
   const prof = findProfessorById(id)
   if (!prof) return null
@@ -2061,7 +2143,7 @@ export function mockSimulateStuckMeeting(profId = 13, minsAgo = 52) {
   }
   state.facultyMeta[id].live_status = 'IN_MEETING'
   state.facultyMeta[id].status_subtitle = 'Active meeting (unclosed session)'
-  return serializeAdminProfessor(prof, findUserById(99))
+  return serializeAdminProfessor(prof, findUserById(9))
 }
 
 export function mockFlagStudentCooldown(studentId = 2) {

@@ -26,13 +26,14 @@ export const BAN_DURATION_OPTIONS = [
 ]
 
 export const ADMIN_ACTION_LABELS = {
-  APPROVE: 'Approved Faculty',
-  REJECT: 'Rejected Faculty',
-  LEAVE: 'Marked On Leave',
+  FACULTY_APPROVED: 'Approved Faculty',
+  FACULTY_REJECTED: 'Rejected Faculty',
+  EMERGENCY_LEAVE: 'Marked On Leave',
   RESET_QUEUE: 'Reset Stuck Queue',
-  BAN_STUDENT: 'Applied Ban',
-  UNBAN_STUDENT: 'Lifted Restriction',
-  BULK_TIMETABLE: 'Published Timetables',
+  BULK_TIMETABLE_UPLOAD: 'Published Timetables',
+  STUDENT_BANNED: 'Applied Ban',
+  STUDENT_UNBANNED: 'Lifted Restriction',
+  SETTINGS_UPDATED: 'Updated Settings',
 }
 
 export const SAMPLE_TIMETABLE_BLOCKS = [
@@ -157,16 +158,20 @@ export function parseTimetableJson(text) {
   return list.map(normalizeParsedBlock)
 }
 
-export function getStuckMeetingMinutes(prof, serverNowMs = Date.now()) {
-  if (!prof || prof.live_status !== 'IN_MEETING') return null
-  // Why: Read optional stuck-meeting fields defensively until backend contract finalizes a literal key name.
-  if (Number.isFinite(Number(prof.active_meeting_mins))) {
-    return Math.max(0, Math.floor(Number(prof.active_meeting_mins)))
+// Why: Backend AdminFacultyItem computes active_meeting_duration_mins and is_zombie_warning
+// on the server clock; respect is_zombie_warning === false so configured thresholds hold.
+export function getStuckMeetingMinutes(prof) {
+  if (!prof || prof.live_status !== 'IN_MEETING') {
+    return null
   }
-  if (prof.active_meeting_started_at) {
-    const startMs = Date.parse(prof.active_meeting_started_at)
-    if (Number.isFinite(startMs)) {
-      return Math.max(0, Math.floor((serverNowMs - startMs) / 60000))
+  if (prof.is_zombie_warning === false) {
+    return null
+  }
+  const rawDuration = prof.active_meeting_duration_mins
+  if (rawDuration !== null && rawDuration !== undefined) {
+    const parsedDuration = Number(rawDuration)
+    if (Number.isFinite(parsedDuration)) {
+      return Math.max(0, Math.floor(parsedDuration))
     }
   }
   return null

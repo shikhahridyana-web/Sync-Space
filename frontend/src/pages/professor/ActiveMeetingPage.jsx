@@ -30,15 +30,25 @@ function MeetingStudentCard({ meeting }) {
   )
 }
 
+// Why: Backend ClassCollisionWarning uses minutes_until_start; fall back to 5 only when null or
+// undefined so a 0-minute warning still renders 0 accurately.
+function getCollisionMinutes(collision) {
+  if (collision.minutes_until_start !== null && collision.minutes_until_start !== undefined) {
+    return collision.minutes_until_start
+  }
+  return 5
+}
+
 function ClassCollisionBanner({ collision, onDismiss }) {
   const { showToast } = useToast()
   if (!collision) return null
+  const minutesUntilStart = getCollisionMinutes(collision)
   return (
     <section className="flex flex-col gap-2 rounded-md border border-l-4 border-[#F27B57]/40 border-l-[#F27B57] bg-[#331B15] p-3 text-[#FFCCBD]">
       <p className="font-body text-body-sm flex items-start gap-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
         <span>
-          <strong>{collision.title}</strong> ({collision.room}) starts in {collision.minutes_away || 5} min. New queue joins are paused.
+          <strong>{collision.title}</strong> ({collision.room}) starts in {minutesUntilStart} min. New queue joins are paused.
         </span>
       </p>
       <div className="flex gap-2">

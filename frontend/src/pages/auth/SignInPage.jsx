@@ -106,8 +106,9 @@ function AuthModeSwitch({ mode, onChange }) {
 
 function DoorQrLinkCard() {
   return (
+    // Why: Seeded demo students occupy IDs 1-3 in backend/seed.py, so Dr. Vikram Rao starts at ID 4.
     <Link
-      to="/cabin/10"
+      to="/cabin/4"
       className="group flex items-center justify-between gap-3 rounded-lg border border-light-border-subtle bg-light-surface p-4 transition-transform duration-150 hover:bg-light-surface-subtle active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:border-dark-border-subtle dark:bg-dark-surface dark:hover:bg-dark-surface-subtle dark:focus-visible:ring-dark-primary"
     >
       <div className="flex min-w-0 items-center gap-3">

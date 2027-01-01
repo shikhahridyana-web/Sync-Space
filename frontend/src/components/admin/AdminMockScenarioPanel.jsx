@@ -20,7 +20,8 @@ function buildAdminSimActions(showToast, refreshAll) {
   return [
     {
       label: 'Stuck Meeting (52m)',
-      onClick: () => run(() => mockSimulateStuckMeeting(13, 52), 'Prof. Meera Nair set to 52m stuck meeting.'),
+      // Why: Seeded faculty IDs in backend/seed.py place Prof. Meera Nair at ID 7 and Dr. Vikram Rao at ID 4.
+      onClick: () => run(() => mockSimulateStuckMeeting(7, 52), 'Prof. Meera Nair set to 52m stuck meeting.'),
     },
     {
       label: 'Flag Cooldown Student',
@@ -29,7 +30,7 @@ function buildAdminSimActions(showToast, refreshAll) {
     {
       label: 'Toggle QR After-Hours',
       onClick: () => {
-        const isAfter = mockToggleCabinAfterHours(10)
+        const isAfter = mockToggleCabinAfterHours(4)
         showToast(`Dr. Vikram Rao QR preview: ${isAfter ? 'After-Hours Offline' : 'In-Hours Live'}.`, 'info')
         void refreshAll()
       },

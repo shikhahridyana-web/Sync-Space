@@ -40,29 +40,29 @@ function AuditAlertsToggleRow({ enabled, onToggle }) {
 function TimeWindowFields({ draft, onUpdate }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 py-3">
-      <label htmlFor="admin-campus-hours-start" className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-default-hours-start" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Campus Start
         </span>
         <input
-          id="admin-campus-hours-start"
-          name="campus_hours_start"
+          id="admin-default-hours-start"
+          name="default_hours_start"
           type="time"
-          value={draft.campus_hours_start}
-          onChange={(e) => onUpdate('campus_hours_start', e.target.value)}
+          value={draft.default_hours_start}
+          onChange={(e) => onUpdate('default_hours_start', e.target.value)}
           className={INPUT_CLASS}
         />
       </label>
-      <label htmlFor="admin-campus-hours-end" className="flex min-w-0 flex-col gap-1">
+      <label htmlFor="admin-default-hours-end" className="flex min-w-0 flex-col gap-1">
         <span className="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary">
           Campus End
         </span>
         <input
-          id="admin-campus-hours-end"
-          name="campus_hours_end"
+          id="admin-default-hours-end"
+          name="default_hours_end"
           type="time"
-          value={draft.campus_hours_end}
-          onChange={(e) => onUpdate('campus_hours_end', e.target.value)}
+          value={draft.default_hours_end}
+          onChange={(e) => onUpdate('default_hours_end', e.target.value)}
           className={INPUT_CLASS}
         />
       </label>
@@ -107,10 +107,11 @@ function QuotaFields({ draft, onUpdate }) {
   )
 }
 
+// Why: Backend DepartmentSettingsResponse exposes default_hours_start/end at the top level.
 function buildInitialDraft(settings) {
   return {
-    campus_hours_start: toHm(settings?.campus_hours_start || '08:30:00'),
-    campus_hours_end: toHm(settings?.campus_hours_end || '18:00:00'),
+    default_hours_start: toHm(settings?.default_hours_start || '08:30:00'),
+    default_hours_end: toHm(settings?.default_hours_end || '18:00:00'),
     max_active_queues_per_student: Number(settings?.max_active_queues_per_student ?? 2),
     missed_turn_cooldown_mins: Number(settings?.missed_turn_cooldown_mins ?? 15),
     override_audit_alerts: Boolean(settings?.override_audit_alerts ?? true),
@@ -129,8 +130,8 @@ function useGuardrailDraft(settings, runWithLock, onSaved, showToast) {
 
   const handleSave = async (event) => {
     event.preventDefault()
-    const startHms = toHms(draft.campus_hours_start)
-    const endHms = toHms(draft.campus_hours_end)
+    const startHms = toHms(draft.default_hours_start)
+    const endHms = toHms(draft.default_hours_end)
     // Why: Reject inverted working hours upfront so Door QR after-hours privacy cutoffs stay valid.
     if (!startHms || !endHms || startHms >= endHms) {
       showToast('Campus start time must be earlier than end time.', 'warning')
@@ -140,13 +141,14 @@ function useGuardrailDraft(settings, runWithLock, onSaved, showToast) {
     await runWithLock('save-dept-settings', async () => {
       try {
         const res = await updateAdminSettings({
-          campus_hours_start: startHms,
-          campus_hours_end: endHms,
+          default_hours_start: startHms,
+          default_hours_end: endHms,
           max_active_queues_per_student: Math.min(5, Math.max(1, Number(draft.max_active_queues_per_student) || 2)),
           missed_turn_cooldown_mins: Math.min(120, Math.max(1, Number(draft.missed_turn_cooldown_mins) || 15)),
           override_audit_alerts: Boolean(draft.override_audit_alerts),
         })
-        onSaved(res.settings)
+        // Why: PATCH /api/admin/settings returns DepartmentSettingsResponse directly with no .settings wrapper.
+        onSaved(res)
         showToast('Department guardrails saved.', 'success')
       } catch { /* Central error toast displayed by ToastContext. */ }
     })

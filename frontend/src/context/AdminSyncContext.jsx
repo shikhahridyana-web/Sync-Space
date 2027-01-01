@@ -15,8 +15,8 @@ const AdminSyncContext = createContext(null)
 export function AdminSyncProvider({ children }) {
   const [overview, setOverview] = useState({
     pending_faculty: [],
-    professors: [],
-    admin_logs: [],
+    faculty: [],
+    recent_logs: [],
   })
   const [flaggedStudents, setFlaggedStudents] = useState([])
   const [settings, setSettings] = useState(null)
@@ -28,13 +28,15 @@ export function AdminSyncProvider({ children }) {
       getFlaggedStudents({ suppressToast: true }),
       getAdminSettings({ suppressToast: true }),
     ])
+    // Why: Read backend snake_case response keys verbatim (faculty, recent_logs, students,
+    // and top-level DepartmentSettingsResponse with no .settings wrapper).
     setOverview({
       pending_faculty: overviewRes.pending_faculty || [],
-      professors: overviewRes.professors || [],
-      admin_logs: overviewRes.admin_logs || [],
+      faculty: overviewRes.faculty || [],
+      recent_logs: overviewRes.recent_logs || [],
     })
-    setFlaggedStudents(flaggedRes.flagged_students || [])
-    setSettings(settingsRes.settings || null)
+    setFlaggedStudents(flaggedRes.students || [])
+    setSettings(settingsRes || null)
     setIsLoaded(true)
   }, [])
 
@@ -43,8 +45,8 @@ export function AdminSyncProvider({ children }) {
 
   const value = {
     pendingFaculty: overview.pending_faculty,
-    professors: overview.professors,
-    adminLogs: overview.admin_logs,
+    professors: overview.faculty,
+    adminLogs: overview.recent_logs,
     flaggedStudents,
     settings,
     setSettingsLocal: setSettings,

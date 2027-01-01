@@ -1,19 +1,37 @@
 import { ClipboardList } from 'lucide-react'
 import { ADMIN_ACTION_LABELS, formatUtcTimestampShort } from '../../utils/adminFormatters.js'
 
+// Why: Map AdminLogItem fields verbatim (action_type, target_user_name, details) and handle
+// nullable target/admin names for department-wide actions like SETTINGS_UPDATED.
+function formatAuditLogHeader(log) {
+  const actionLabel = ADMIN_ACTION_LABELS[log.action_type] || log.action_type || 'Admin Action'
+  if (log.target_user_name) {
+    return `${actionLabel} · ${log.target_user_name}`
+  }
+  return actionLabel
+}
+
+function formatAuditLogDetail(log) {
+  const detailsText = log.details || 'No details recorded'
+  if (log.admin_name) {
+    return `${detailsText} — ${log.admin_name}`
+  }
+  return detailsText
+}
+
 function AuditLogRow({ log }) {
   return (
     <li className="flex flex-col gap-0.5 px-4 py-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-label text-label-sm truncate text-light-text-primary dark:text-dark-text-primary">
-          {ADMIN_ACTION_LABELS[log.action] || log.action} · {log.target_name}
+          {formatAuditLogHeader(log)}
         </span>
         <span className="font-mono text-mono-code shrink-0 whitespace-nowrap text-light-text-secondary dark:text-dark-text-secondary">
           {formatUtcTimestampShort(log.created_at)}
         </span>
       </div>
       <p className="font-body text-body-sm line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
-        {log.reason} — {log.admin_name}
+        {formatAuditLogDetail(log)}
       </p>
     </li>
   )

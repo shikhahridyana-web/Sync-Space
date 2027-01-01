@@ -1,13 +1,38 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { getServerNowMs } from '../../services/api.js'
 import { getStuckMeetingMinutes } from '../../utils/adminFormatters.js'
 import { EmptyStateCard } from '../common/EmptyStateCard.jsx'
 import { StatusPill } from '../common/StatusPill.jsx'
 
+// Why: Live AdminFacultyItem returns status_subtitle rather than override_reason,
+// so prefer status_subtitle and fall back to override_reason for legacy/mock rows.
+function getFacultyStatusNote(prof) {
+  if (prof.status_subtitle) {
+    return prof.status_subtitle
+  } else if (prof.override_reason) {
+    return prof.override_reason
+  } else {
+    return null
+  }
+}
+
+// Why: Respect backend is_zombie_warning so stuck badges track each faculty member's
+// configured threshold rather than assuming a hardcoded 25-minute cutoff.
+function shouldShowStuckBadge(prof, stuckMins) {
+  if (stuckMins === null) {
+    return false
+  }
+  if (prof.is_zombie_warning === true) {
+    return true
+  }
+  if (prof.is_zombie_warning === false) {
+    return false
+  }
+  return stuckMins >= 25
+}
+
 function FacultyStatusMeta({ prof, stuckMins }) {
-  // Why: Flag meetings >= 25m on server UTC clock so admins spot forgotten zombie sessions at a glance.
-  const showStuckBadge = stuckMins !== null && stuckMins >= 25
+  const showStuckBadge = shouldShowStuckBadge(prof, stuckMins)
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
       {showStuckBadge ? (
@@ -49,7 +74,8 @@ function OverrideActionButtons({ prof, canReset, onMarkLeave, onResetQueue }) {
 }
 
 function FacultyOverrideCard({ prof, onMarkLeave, onResetQueue }) {
-  const stuckMins = getStuckMeetingMinutes(prof, getServerNowMs())
+  const stuckMins = getStuckMeetingMinutes(prof)
+  const statusNote = getFacultyStatusNote(prof)
   // Why: Keep Reset Stuck Queue accessible for active faculty even when waiting_count is 0 so stuck CALLED/ON_THE_WAY rows can be cleared.
   const canReset = prof.live_status !== 'ON_LEAVE' || prof.waiting_count > 0
 
@@ -63,9 +89,9 @@ function FacultyOverrideCard({ prof, onMarkLeave, onResetQueue }) {
           <p className="font-mono text-mono-code mt-0.5 truncate text-light-text-secondary dark:text-dark-text-secondary">
             Cabin {prof.cabin_number || 'TBD'}
           </p>
-          {prof.override_reason && (
+          {statusNote && (
             <p className="font-body text-body-sm mt-1 line-clamp-2 text-light-text-secondary dark:text-dark-text-secondary">
-              {prof.override_reason}
+              {statusNote}
             </p>
           )}
         </div>

@@ -66,8 +66,21 @@ function DaySelectorStrip({ dates, selectedDate, onSelect }) {
   )
 }
 
+// Why: Backend GET /api/slots/faculty/{prof_id} returns conflict_details as a formatted string;
+// keep an object fallback only if a legacy payload shape is ever passed.
+function formatSlotConflictText(slot) {
+  const info = slot?.conflict_details
+  if (typeof info === 'string' && info.trim() !== '') {
+    return info
+  }
+  if (info && typeof info === 'object') {
+    const profName = info.professor_name || 'another booking'
+    return `Conflicts with ${profName} at ${formatTime12h(info.start_time)}`
+  }
+  return 'Conflicts with another booked slot'
+}
+
 function SlotConflictRow({ slot, timeRange }) {
-  const info = slot.conflict_details
   return (
     <div className="flex items-center justify-between gap-2 bg-light-surface-subtle/70 p-4 dark:bg-dark-surface-subtle/70">
       <div className="min-w-0 border-l-4 border-l-light-accent-warm-fg pl-2.5 dark:border-l-dark-accent-warm">
@@ -76,7 +89,7 @@ function SlotConflictRow({ slot, timeRange }) {
         </p>
         {/* Why: Warn student proactively about overlapping bookings across faculty cabins. */}
         <p className="font-body text-body-sm mt-0.5 break-words text-light-accent-warm-fg dark:text-dark-accent-warm-fg">
-          Conflicts with {info?.professor_name || 'another booking'} at {formatTime12h(info?.start_time)}
+          {formatSlotConflictText(slot)}
         </p>
       </div>
       <span className="shrink-0 whitespace-nowrap rounded-full bg-light-accent-warm-subtle px-2.5 py-1 font-label text-label-sm text-light-accent-warm-fg dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg">

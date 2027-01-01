@@ -23,6 +23,24 @@ const TAB_ACTIVE =
 const TAB_IDLE =
   'bg-light-primary-subtle border-[1.5px] border-light-primary text-light-text-primary font-semibold dark:bg-dark-primary-subtle dark:border-dark-primary dark:text-dark-text-primary'
 
+// Why: Resolve Prof. Ananya Sen dynamically from the loaded directory so links stay accurate
+// across re-seeds, falling back to backend seed ID 5 before initial sync completes.
+function resolveProfSenId(facultyList) {
+  let list = []
+  if (Array.isArray(facultyList)) {
+    list = facultyList
+  }
+  const match = list.find((prof) => {
+    const matchesEmail = prof.email === 'sen@syncspace.demo'
+    const matchesName = String(prof.full_name || '').includes('Ananya Sen')
+    return matchesEmail || matchesName
+  })
+  if (match && match.id) {
+    return match.id
+  }
+  return 5
+}
+
 function SectionSwitcher({ activeTab, queueCount, maxQueues, bookingCount, onChange }) {
   return (
     <div
@@ -164,7 +182,7 @@ function BookingsSection({ bookings, isActionPending, onCancel, onBookSen }) {
  * Screen S5 — Active & Paused live queues + Scheduled Bookings + USE_MOCK simulator panel.
  */
 export function ActiveQueuesPage() {
-  const { myQueues, isOnline, justReconnected, refreshAll } = useStudentSync()
+  const { myQueues, facultyList, isOnline, justReconnected, refreshAll } = useStudentSync()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const { isActionPending, runWithLock } = useSubmitLock()
@@ -200,7 +218,7 @@ export function ActiveQueuesPage() {
           bookings={bookings}
           isActionPending={isActionPending}
           onCancel={handleCancelSlot}
-          onBookSen={() => navigate('/student/book/11')}
+          onBookSen={() => navigate(`/student/book/${resolveProfSenId(facultyList)}`)}
         />
       )}
       <MockScenarioPanel onRefresh={() => Promise.all([refreshAll(), loadBookings()])} />

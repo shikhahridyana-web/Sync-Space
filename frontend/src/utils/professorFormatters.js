@@ -113,7 +113,8 @@ export function findImminentClassWarning(blocks, todayDow, serverNowMs, apiWarni
         room: block.room,
         start_time: block.start_time,
         starts_at_utc: new Date(startMs).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-        minutes_away: diffMins,
+        // Why: Match backend ClassCollisionWarning field name verbatim.
+        minutes_until_start: diffMins,
       }
     }
   }

@@ -142,19 +142,49 @@ function TimetableRowEditor({ row, index, onChange, onRemove }) {
   )
 }
 
+// Why: Backend POST /api/admin/timetables/bulk returns TimetableConflictItem objects,
+// while legacy or local checks may emit plain strings; normalize both before rendering.
+function formatTimetableConflict(item) {
+  if (typeof item === 'string') {
+    return item
+  }
+  if (!item || typeof item !== 'object') {
+    return 'Schedule conflict detected.'
+  }
+  if (item.message) {
+    return item.message
+  }
+  const timeRange = `${toHm(item.start_time)}-${toHm(item.end_time)}`
+  const parts = [item.prof_email, timeRange, item.room, item.reason].filter(Boolean)
+  if (parts.length > 0) {
+    return parts.join(' · ')
+  }
+  return 'Schedule conflict detected.'
+}
+
+function getConflictKey(item, idx) {
+  if (item && typeof item === 'object') {
+    return `${item.index ?? idx}-${item.prof_email || 'unknown'}-${item.start_time || ''}-${item.reason || idx}`
+  }
+  return `${idx}-${String(item)}`
+}
+
 function ValidationResultNotice({ result }) {
   if (!result) return null
   if (result.valid) {
-    const label = result.published
-      ? `Published ${result.inserted_count} timetable block(s) with 0 conflicts.`
-      : `${result.checkedCount} block(s) validated · 0 conflicts found.`
+    let label = `${result.checkedCount} block(s) validated · 0 conflicts found.`
+    if (result.published) {
+      label = `Published ${result.inserted_count} timetable block(s) with 0 conflicts.`
+    }
     return <GuardrailNotice tone="info" title="Validation Passed">{label}</GuardrailNotice>
   }
   return (
     <GuardrailNotice tone="destructive" title={`${result.conflicts.length} Conflict(s) Found`}>
       <ul className="list-disc space-y-0.5 pl-4">
-        {result.conflicts.slice(0, 5).map((item) => (
-          <li key={item} className="break-words">{item}</li>
+        {result.conflicts.slice(0, 5).map((item, idx) => (
+          <li key={getConflictKey(item, idx)} className="break-words">
+            {formatTimetableConflict(item)}
+          </li>
         ))}
       </ul>
     </GuardrailNotice>
