@@ -1,16 +1,12 @@
 import { ClipboardList } from 'lucide-react'
-import { ADMIN_ACTION_LABELS, formatUtcTimestampShort } from '../../utils/adminFormatters.js'
+import {
+  formatUtcTimestampShort,
+  getAdminActionBadgeClass,
+  getAdminActionLabel,
+} from '../../utils/adminFormatters.js'
 
 // Why: Map AdminLogItem fields verbatim (action_type, target_user_name, details) and handle
-// nullable target/admin names for department-wide actions like SETTINGS_UPDATED.
-function formatAuditLogHeader(log) {
-  const actionLabel = ADMIN_ACTION_LABELS[log.action_type] || log.action_type || 'Admin Action'
-  if (log.target_user_name) {
-    return `${actionLabel} · ${log.target_user_name}`
-  }
-  return actionLabel
-}
-
+// nullable target/admin names for department-wide actions like DEMO_RESET or SETTINGS_UPDATED.
 function formatAuditLogDetail(log) {
   const detailsText = log.details || 'No details recorded'
   if (log.admin_name) {
@@ -20,12 +16,28 @@ function formatAuditLogDetail(log) {
 }
 
 function AuditLogRow({ log }) {
+  const actionLabel = getAdminActionLabel(log.action_type)
+  const badgeClass = getAdminActionBadgeClass(log.action_type)
+  let targetNode = null
+  if (log.target_user_name) {
+    targetNode = (
+      <span className="font-label text-label-sm truncate text-light-text-primary dark:text-dark-text-primary">
+        {log.target_user_name}
+      </span>
+    )
+  }
+
   return (
-    <li className="flex flex-col gap-0.5 px-4 py-2.5">
+    <li className="flex flex-col gap-1 px-4 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-label text-label-sm truncate text-light-text-primary dark:text-dark-text-primary">
-          {formatAuditLogHeader(log)}
-        </span>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-label text-label-sm ${badgeClass}`}
+          >
+            {actionLabel}
+          </span>
+          {targetNode}
+        </div>
         <span className="font-mono text-mono-code shrink-0 whitespace-nowrap text-light-text-secondary dark:text-dark-text-secondary">
           {formatUtcTimestampShort(log.created_at)}
         </span>

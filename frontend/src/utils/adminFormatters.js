@@ -34,6 +34,42 @@ export const ADMIN_ACTION_LABELS = {
   STUDENT_BANNED: 'Applied Ban',
   STUDENT_UNBANNED: 'Lifted Restriction',
   SETTINGS_UPDATED: 'Updated Settings',
+  DEMO_RESET: 'Demo Data Reset',
+}
+
+export const ADMIN_ACTION_BADGE_CLASSES = {
+  DEMO_RESET:
+    'border border-light-accent-warm/40 bg-light-accent-warm-subtle text-light-accent-warm-fg dark:border-dark-accent-warm/40 dark:bg-dark-accent-warm-subtle dark:text-dark-accent-warm-fg',
+  EMERGENCY_LEAVE:
+    'border border-light-destructive/30 bg-light-destructive-subtle text-light-destructive dark:border-dark-destructive/40 dark:bg-dark-destructive-subtle dark:text-dark-destructive',
+  STUDENT_BANNED:
+    'border border-light-destructive/30 bg-light-destructive-subtle text-light-destructive dark:border-dark-destructive/40 dark:bg-dark-destructive-subtle dark:text-dark-destructive',
+  FACULTY_APPROVED:
+    'border border-light-primary/30 bg-light-primary-subtle text-light-primary dark:border-dark-primary/35 dark:bg-dark-primary-subtle dark:text-dark-primary',
+  STUDENT_UNBANNED:
+    'border border-light-primary/30 bg-light-primary-subtle text-light-primary dark:border-dark-primary/35 dark:bg-dark-primary-subtle dark:text-dark-primary',
+}
+
+const DEFAULT_ADMIN_BADGE_CLASS =
+  'border border-light-border-subtle bg-light-surface-subtle text-light-text-secondary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary'
+
+export function getAdminActionLabel(actionType) {
+  const mappedLabel = ADMIN_ACTION_LABELS[actionType]
+  if (mappedLabel) {
+    return mappedLabel
+  }
+  if (actionType) {
+    return actionType
+  }
+  return 'Admin Action'
+}
+
+export function getAdminActionBadgeClass(actionType) {
+  const badgeClass = ADMIN_ACTION_BADGE_CLASSES[actionType]
+  if (badgeClass) {
+    return badgeClass
+  }
+  return DEFAULT_ADMIN_BADGE_CLASS
 }
 
 export const SAMPLE_TIMETABLE_BLOCKS = [

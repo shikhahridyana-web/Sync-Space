@@ -4,6 +4,7 @@ import { AdminMockScenarioPanel } from '../../components/admin/AdminMockScenario
 import { EmergencyOverridesSection } from '../../components/admin/EmergencyOverridesSection.jsx'
 import { OverrideConfirmModal } from '../../components/admin/OverrideConfirmModal.jsx'
 import { PendingApprovalsSection } from '../../components/admin/PendingApprovalsSection.jsx'
+import { ResetDemoCard } from '../../components/admin/ResetDemoCard.jsx'
 import { ConnectionSyncBanner } from '../../components/common/ConnectionSyncBanner.jsx'
 import { useAdminSync } from '../../context/AdminSyncContext.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -163,6 +164,7 @@ export function AdminOverridesPage() {
         onResetQueue={(prof) => setPendingOverride({ type: 'reset', prof })}
       />
       <AdminMockScenarioPanel onRefresh={refreshAll} />
+      <ResetDemoCard />
       <OverrideConfirmModal
         isOpen={Boolean(confirmConfig)}
         title={confirmConfig?.title || ''}
