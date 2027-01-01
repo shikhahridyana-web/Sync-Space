@@ -122,6 +122,7 @@ function ResetActionArea({ isConfirming, isResetting, onStartConfirm, onCancel, 
  * Two-step inline Admin control to restore every demo flow back to backend seed defaults.
  */
 export function ResetDemoCard() {
+  // Why: Hosts the 2-step reset flow inside AdminOverridesPage and shares AdminSync state for instant refresh.
   const [isConfirming, setIsConfirming] = useState(false)
   const { refreshAll } = useAdminSync()
   const { showToast } = useToast()

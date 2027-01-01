@@ -438,6 +438,7 @@ def _print_counts(db: Session) -> None:
 
 def seed_demo_data(db: Session) -> dict[str, User]:
     """Run all idempotent seed steps on the caller's session without closing it."""
+    # Why: Leave commit control to callers so CLI seeding and atomic demo resets share one helper.
     now_utc = datetime.now(timezone.utc)
     campus_today = now_utc.astimezone(_get_campus_tz()).date()
     seed_department_settings(db)

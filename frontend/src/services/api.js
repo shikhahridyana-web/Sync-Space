@@ -398,5 +398,6 @@ export const getAdminSettings = (options) => request('GET', '/api/admin/settings
 export const updateAdminSettings = (payload, options) =>
   request('PATCH', '/api/admin/settings', { ...options, body: payload })
 
+// Why: Sends authenticated POST so only Department Admins can trigger a full demo reset.
 export const resetDemoData = (options) =>
   request('POST', '/api/admin/reset-demo', options)

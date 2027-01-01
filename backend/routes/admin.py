@@ -198,4 +198,5 @@ def post_reset_demo(
     db: Session = Depends(get_db),
 ) -> DemoResetResponse:
     """Restore all demo tables to default seed state and record a DEMO_RESET log."""
+    # Why: Keep destructive demo resets behind require_admin and delegate DB work to admin_service.
     return reset_demo_environment(db, current_admin)

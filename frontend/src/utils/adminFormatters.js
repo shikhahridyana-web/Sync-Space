@@ -54,6 +54,7 @@ const DEFAULT_ADMIN_BADGE_CLASS =
   'border border-light-border-subtle bg-light-surface-subtle text-light-text-secondary dark:border-dark-border-subtle dark:bg-dark-surface-subtle dark:text-dark-text-secondary'
 
 export function getAdminActionLabel(actionType) {
+  // Why: Falls back to the raw action code if a new backend audit log type is added later.
   const mappedLabel = ADMIN_ACTION_LABELS[actionType]
   if (mappedLabel) {
     return mappedLabel
@@ -65,6 +66,7 @@ export function getAdminActionLabel(actionType) {
 }
 
 export function getAdminActionBadgeClass(actionType) {
+  // Why: Keeps audit badge styling consistent across known actions with a neutral fallback token.
   const badgeClass = ADMIN_ACTION_BADGE_CLASSES[actionType]
   if (badgeClass) {
     return badgeClass

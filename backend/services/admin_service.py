@@ -836,6 +836,7 @@ def clear_all_tables_for_reset(db: Session) -> None:
 
 def _collect_demo_reset_counts(db: Session) -> DemoResetCounts:
     """Count key rows present immediately after restoring default demo seed data."""
+    # Why: Snapshot counts inside the reset transaction so the response reflects committed seed state.
     students = int(db.execute(select(func.count(User.id)).where(User.role == "STUDENT")).scalar_one())
     faculty = int(db.execute(select(func.count(User.id)).where(User.role == "PROFESSOR")).scalar_one())
     admins = int(db.execute(select(func.count(User.id)).where(User.role == "ADMIN")).scalar_one())
@@ -850,6 +851,20 @@ def _collect_demo_reset_counts(db: Session) -> DemoResetCounts:
     )
 
 
+def _resolve_post_reset_admin_id(db: Session, admin_email: str) -> int | None:
+    """Find the re-seeded admin ID for audit logging after tables are rebuilt."""
+    # Why: Look up the re-seeded admin by email (falling back to the first ADMIN or None)
+    # to prevent a foreign-key violation if a non-seeded admin ever runs a demo reset.
+    matched_id = db.execute(
+        select(User.id).where(User.email == admin_email, User.role == "ADMIN")
+    ).scalar_one_or_none()
+    if matched_id is not None:
+        return matched_id
+    return db.execute(
+        select(User.id).where(User.role == "ADMIN").order_by(User.id.asc()).limit(1)
+    ).scalar_one_or_none()
+
+
 def reset_demo_environment(
     db: Session,
     admin_user: User,
@@ -857,7 +872,7 @@ def reset_demo_environment(
 ) -> DemoResetResponse:
     """Restore every table to default seed state and record a DEMO_RESET audit log."""
     reference_utc = _resolve_utc_now(now_utc)
-    admin_id = admin_user.id
+    admin_email = admin_user.email
 
     # Why: Clear, re-seed, and audit-log inside one atomic transaction so any failure rolls
     # back cleanly instead of leaving the demo database partially wiped.
@@ -867,9 +882,10 @@ def reset_demo_environment(
         # map does not collide when seed_demo_data flushes fresh rows with the same IDs.
         db.expunge_all()
         seed_demo_data(db)
+        resolved_admin_id = _resolve_post_reset_admin_id(db, admin_email)
         db.add(
             AdminLog(
-                admin_id=admin_id,
+                admin_id=resolved_admin_id,
                 action_type="DEMO_RESET",
                 target_user_id=None,
                 details=DEMO_RESET_DETAILS,

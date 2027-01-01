@@ -135,6 +135,23 @@ function OverridesContent({ isLoaded, pendingFaculty, professors, adminLogs, isA
   )
 }
 
+function AdminConfirmModalHost({ confirmConfig, isSubmitting, onCancel, onConfirm }) {
+  // Why: Isolates modal fallback props so AdminOverridesPage stays focused and under 40 lines.
+  return (
+    <OverrideConfirmModal
+      isOpen={Boolean(confirmConfig)}
+      title={confirmConfig?.title || ''}
+      targetLabel={confirmConfig?.targetLabel || ''}
+      impactNotice={confirmConfig?.impactNotice || ''}
+      confirmLabel={confirmConfig?.confirmLabel || 'Confirm'}
+      defaultReason={confirmConfig?.defaultReason || ''}
+      isSubmitting={isSubmitting}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  )
+}
+
 /**
  * Screen AD1 — Department Admin Faculty Approvals, Emergency Overrides & Audit Log.
  */
@@ -147,6 +164,7 @@ export function AdminOverridesPage() {
   const { setPendingOverride, confirmConfig, modalLockKey, handleConfirmOverride } =
     useOverrideModalState(runWithLock, refreshAll, showToast)
 
+  // Why: Keeps this page strictly as composition sharing one live AdminSync state and submit lock.
   return (
     <div className="flex flex-col gap-3">
       <ConnectionSyncBanner isOnline={isOnline} justReconnected={justReconnected} trailingLabel="Admin" />
@@ -165,13 +183,8 @@ export function AdminOverridesPage() {
       />
       <AdminMockScenarioPanel onRefresh={refreshAll} />
       <ResetDemoCard />
-      <OverrideConfirmModal
-        isOpen={Boolean(confirmConfig)}
-        title={confirmConfig?.title || ''}
-        targetLabel={confirmConfig?.targetLabel || ''}
-        impactNotice={confirmConfig?.impactNotice || ''}
-        confirmLabel={confirmConfig?.confirmLabel || 'Confirm'}
-        defaultReason={confirmConfig?.defaultReason || ''}
+      <AdminConfirmModalHost
+        confirmConfig={confirmConfig}
         isSubmitting={isActionPending(modalLockKey)}
         onCancel={() => setPendingOverride(null)}
         onConfirm={(reason) => void handleConfirmOverride(reason)}
