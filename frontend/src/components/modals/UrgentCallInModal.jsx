@@ -78,7 +78,8 @@ function CallInStepOneActions({ isSubmitting, onAccept, onDecline }) {
 }
 
 function CallInMockControls({ entry, onRefresh }) {
-  if (USE_MOCK !== true) return null
+  // Why: Hide mock call-expiry simulation buttons when USE_MOCK is false against the live backend.
+  if (!USE_MOCK) return null
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 border-t border-dashed border-light-border-strong pt-2.5 dark:border-dark-border-strong">
       <button

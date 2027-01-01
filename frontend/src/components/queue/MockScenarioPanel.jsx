@@ -68,7 +68,7 @@ export function MockScenarioPanel({ onRefresh }) {
   const { showToast } = useToast()
 
   // Why: Strictly hide mock test controls whenever USE_MOCK is false in production builds.
-  if (USE_MOCK !== true) return null
+  if (!USE_MOCK) return null
 
   const actions = buildScenarioActions(user?.id || 1, showToast, onRefresh)
 

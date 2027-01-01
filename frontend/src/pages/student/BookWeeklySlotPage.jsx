@@ -293,21 +293,26 @@ function WeeklySlotList({ visibleSlots, selectedSlotId, onSelectSlot, onFallback
   )
 }
 
+function MockSlotTakenRaceButton({ selectedSlot, onSimulateRace }) {
+  // Why: Hide the mock 409 slot-race simulator completely when connected to the live FastAPI backend.
+  if (!USE_MOCK) return null
+  if (!selectedSlot) return null
+  return (
+    <button
+      type="button"
+      onClick={onSimulateRace}
+      className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md border border-dashed border-light-border-strong bg-light-surface-subtle px-3 font-label text-label-sm text-light-text-secondary dark:border-dark-border-strong dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
+    >
+      <FlaskConical className="h-3.5 w-3.5 text-light-primary dark:text-dark-primary" />
+      Simulate Slot Taken Race (409 · USE_MOCK)
+    </button>
+  )
+}
+
 function WeeklySlotMainContent({
-  professor,
-  loadError,
-  uniqueDates,
-  selectedDate,
-  conflictBanner,
-  visibleSlots,
-  selectedSlotId,
-  selectedSlot,
-  purpose,
-  onSelectDate,
-  onSelectSlot,
-  onChangePurpose,
-  onSimulateRace,
-  onFallbackNavigate,
+  professor, loadError, uniqueDates, selectedDate, conflictBanner,
+  visibleSlots, selectedSlotId, selectedSlot, purpose,
+  onSelectDate, onSelectSlot, onChangePurpose, onSimulateRace, onFallbackNavigate,
 }) {
   if (loadError) {
     return (
@@ -334,16 +339,7 @@ function WeeklySlotMainContent({
         onFallbackNavigate={onFallbackNavigate}
       />
       <SlotPurposeStrip value={purpose} onChange={onChangePurpose} />
-      {USE_MOCK === true && selectedSlot && (
-        <button
-          type="button"
-          onClick={onSimulateRace}
-          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md border border-dashed border-light-border-strong bg-light-surface-subtle px-3 font-label text-label-sm text-light-text-secondary dark:border-dark-border-strong dark:bg-dark-surface-subtle dark:text-dark-text-secondary"
-        >
-          <FlaskConical className="h-3.5 w-3.5 text-light-primary dark:text-dark-primary" />
-          Simulate Slot Taken Race (409 · USE_MOCK)
-        </button>
-      )}
+      <MockSlotTakenRaceButton selectedSlot={selectedSlot} onSimulateRace={onSimulateRace} />
     </>
   )
 }

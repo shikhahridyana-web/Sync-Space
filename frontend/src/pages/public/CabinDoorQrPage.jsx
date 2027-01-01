@@ -166,10 +166,14 @@ function CabinHeroCard({ cabin }) {
 
 function PublicMockAfterHoursToggle({ profId, isAfterHours, onToggled }) {
   // Why: Strictly gate the after-hours privacy preview toggle behind USE_MOCK === true.
-  if (USE_MOCK !== true) return null
+  if (!USE_MOCK) return null
   const handleToggle = () => {
     mockToggleCabinAfterHours(profId)
     void onToggled()
+  }
+  let buttonLabel = 'Preview After-Hours Privacy Mask (Mock)'
+  if (isAfterHours) {
+    buttonLabel = 'Preview In-Hours Mode (Mock)'
   }
   return (
     <button
@@ -178,7 +182,7 @@ function PublicMockAfterHoursToggle({ profId, isAfterHours, onToggled }) {
       className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-dashed border-light-border-strong bg-light-surface-subtle px-3 font-label text-label-sm text-light-text-secondary hover:bg-light-surface dark:border-dark-border-strong dark:bg-dark-surface-subtle dark:text-dark-text-secondary dark:hover:bg-dark-surface"
     >
       <FlaskConical className="h-4 w-4 shrink-0 text-light-primary dark:text-dark-primary" strokeWidth={1.75} />
-      {isAfterHours ? 'Preview In-Hours Mode (Mock)' : 'Preview After-Hours Privacy Mask (Mock)'}
+      {buttonLabel}
     </button>
   )
 }

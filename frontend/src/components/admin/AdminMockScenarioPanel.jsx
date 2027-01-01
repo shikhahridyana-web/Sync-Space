@@ -31,7 +31,11 @@ function buildAdminSimActions(showToast, refreshAll) {
       label: 'Toggle QR After-Hours',
       onClick: () => {
         const isAfter = mockToggleCabinAfterHours(4)
-        showToast(`Dr. Vikram Rao QR preview: ${isAfter ? 'After-Hours Offline' : 'In-Hours Live'}.`, 'info')
+        let modeLabel = 'In-Hours Live'
+        if (isAfter) {
+          modeLabel = 'After-Hours Offline'
+        }
+        showToast(`Dr. Vikram Rao QR preview: ${modeLabel}.`, 'info')
         void refreshAll()
       },
     },
@@ -45,7 +49,7 @@ export function AdminMockScenarioPanel({ onRefresh }) {
   const { showToast } = useToast()
 
   // Why: Hide mock simulators completely when USE_MOCK is false against the live FastAPI backend.
-  if (USE_MOCK !== true) return null
+  if (!USE_MOCK) return null
 
   const actions = buildAdminSimActions(showToast, onRefresh)
 

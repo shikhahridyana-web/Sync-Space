@@ -56,7 +56,7 @@ export function ProfMockScenarioPanel({ onRefresh }) {
   const { showToast } = useToast()
 
   // Why: Hide mock simulators completely when USE_MOCK is false against the live backend.
-  if (USE_MOCK !== true) return null
+  if (!USE_MOCK) return null
 
   // Why: Seeded Dr. Vikram Rao uses ID 4 in backend/seed.py after demo students 1-3.
   const actions = buildProfActions(user?.id || 4, showToast, onRefresh)

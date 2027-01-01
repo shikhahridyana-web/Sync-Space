@@ -2,12 +2,13 @@
  * SyncSpace central API client (Step A4).
  *
  * All 52 endpoints match docs/API_SPEC.md verbatim (routes, verbs, query params, snake_case).
- * Keep USE_MOCK = true for offline Phase 1A screens; flip to false once Render backend is live.
+ * USE_MOCK is false so the production frontend connects directly to the live FastAPI backend.
  */
 
 import { dispatchMockRequest } from './mockData.js'
 
-export const USE_MOCK = true
+// Why: Connects directly to the live FastAPI backend via VITE_API_URL instead of local mock data.
+export const USE_MOCK = false
 
 // Strip any trailing slash so endpoint joins never produce double-slash URLs.
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(
