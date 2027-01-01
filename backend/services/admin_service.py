@@ -7,14 +7,15 @@ record inside the same database transaction so audit history never drifts from s
 from datetime import datetime, time, timedelta, timezone
 import json
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from core.errors import SyncSpaceError
-from models.queue import QueueActionLog, QueueEntry
+from models.queue import CabinFlag, QueueActionLog, QueueEntry
 from models.schedule import StatusOverride, Timetable, WeeklySlot
 from models.system import AdminLog, DepartmentSettings, Notification
 from models.user import User
+from seed import seed_demo_data
 from schemas.admin import (
     AdminBanStudentRequest,
     AdminFacultyDecisionResponse,
@@ -29,6 +30,8 @@ from schemas.admin import (
     BulkTimetableBlockItem,
     BulkTimetableRequest,
     BulkTimetableResponse,
+    DemoResetCounts,
+    DemoResetResponse,
     DepartmentSettingsResponse,
     FlaggedStudentItem,
     FlaggedStudentsResponse,
@@ -53,6 +56,27 @@ from services.status_service import (
 ACTIVE_QUEUE_STATES = ("WAITING", "CALLED", "ON_THE_WAY", "IN_MEETING", "PAUSED")
 STUCK_QUEUE_STATES = ("IN_MEETING", "CALLED", "ON_THE_WAY")
 RECENT_LOGS_LIMIT = 50
+DEMO_RESET_DETAILS = (
+    "Restored all demo accounts, queues, slots, overrides, and timetables to default seed state."
+)
+DEMO_RESET_MESSAGE = "Demo environment restored to its default seed state."
+POSTGRES_TRUNCATE_SQL = (
+    "TRUNCATE TABLE admin_logs, notifications, queue_action_logs, cabin_flags, "
+    "weekly_slots, queue_entries, status_overrides, timetables, department_settings, users "
+    "RESTART IDENTITY CASCADE"
+)
+RESET_MODELS_CHILD_TO_PARENT = (
+    AdminLog,
+    Notification,
+    QueueActionLog,
+    CabinFlag,
+    WeeklySlot,
+    QueueEntry,
+    StatusOverride,
+    Timetable,
+    DepartmentSettings,
+    User,
+)
 
 
 def _resolve_utc_now(now_utc: datetime | None) -> datetime:
@@ -787,3 +811,79 @@ def update_admin_settings(
     db.commit()
     db.refresh(row)
     return _serialize_settings(row, reference_utc)
+
+
+def clear_all_tables_for_reset(db: Session) -> None:
+    """Wipe all demo tables and reset primary-key sequences for deterministic re-seeding."""
+    # Why: PostgreSQL supports transactional TRUNCATE ... RESTART IDENTITY CASCADE, while
+    # SQLite tests require child-to-parent DELETE plus sqlite_sequence clearing; resetting
+    # identity sequences keeps the logged-in Admin JWT (id=9) and Cabin QR IDs (4-8) valid.
+    dialect_name = db.get_bind().dialect.name
+    if dialect_name == "postgresql":
+        db.execute(text(POSTGRES_TRUNCATE_SQL))
+        return
+
+    for model in RESET_MODELS_CHILD_TO_PARENT:
+        db.execute(delete(model))
+
+    if dialect_name == "sqlite":
+        seq_table = db.execute(
+            text("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'")
+        ).scalar_one_or_none()
+        if seq_table is not None:
+            db.execute(text("DELETE FROM sqlite_sequence"))
+
+
+def _collect_demo_reset_counts(db: Session) -> DemoResetCounts:
+    """Count key rows present immediately after restoring default demo seed data."""
+    students = int(db.execute(select(func.count(User.id)).where(User.role == "STUDENT")).scalar_one())
+    faculty = int(db.execute(select(func.count(User.id)).where(User.role == "PROFESSOR")).scalar_one())
+    admins = int(db.execute(select(func.count(User.id)).where(User.role == "ADMIN")).scalar_one())
+    queue_entries = int(db.execute(select(func.count(QueueEntry.id))).scalar_one())
+    weekly_slots = int(db.execute(select(func.count(WeeklySlot.id))).scalar_one())
+    return DemoResetCounts(
+        students=students,
+        faculty=faculty,
+        admins=admins,
+        queue_entries=queue_entries,
+        weekly_slots=weekly_slots,
+    )
+
+
+def reset_demo_environment(
+    db: Session,
+    admin_user: User,
+    now_utc: datetime | None = None,
+) -> DemoResetResponse:
+    """Restore every table to default seed state and record a DEMO_RESET audit log."""
+    reference_utc = _resolve_utc_now(now_utc)
+    admin_id = admin_user.id
+
+    # Why: Clear, re-seed, and audit-log inside one atomic transaction so any failure rolls
+    # back cleanly instead of leaving the demo database partially wiped.
+    try:
+        clear_all_tables_for_reset(db)
+        # Why: Expunge pre-reset ORM objects (such as User id=9) so SQLAlchemy's identity
+        # map does not collide when seed_demo_data flushes fresh rows with the same IDs.
+        db.expunge_all()
+        seed_demo_data(db)
+        db.add(
+            AdminLog(
+                admin_id=admin_id,
+                action_type="DEMO_RESET",
+                target_user_id=None,
+                details=DEMO_RESET_DETAILS,
+            )
+        )
+        counts = _collect_demo_reset_counts(db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return DemoResetResponse(
+        status="reset_complete",
+        message=DEMO_RESET_MESSAGE,
+        counts=counts,
+        server_time_utc=format_utc_timestamp(reference_utc),
+    )

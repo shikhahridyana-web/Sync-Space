@@ -436,8 +436,8 @@ def _print_counts(db: Session) -> None:
     print("Seed complete. Current row counts:", json.dumps(counts, sort_keys=True))
 
 
-def seed_database(db: Session) -> dict[str, User]:
-    """Run all idempotent seed steps inside the caller's session."""
+def seed_demo_data(db: Session) -> dict[str, User]:
+    """Run all idempotent seed steps on the caller's session without closing it."""
     now_utc = datetime.now(timezone.utc)
     campus_today = now_utc.astimezone(_get_campus_tz()).date()
     seed_department_settings(db)
@@ -450,11 +450,16 @@ def seed_database(db: Session) -> dict[str, User]:
     return users
 
 
+def seed_database(db: Session) -> dict[str, User]:
+    """Backward-compatible alias delegating to `seed_demo_data`."""
+    return seed_demo_data(db)
+
+
 def main() -> None:
     """Initialize schema and seed fictional demo data idempotently."""
     init_db()
     with SessionLocal() as db:
-        seed_database(db)
+        seed_demo_data(db)
         db.commit()
         _print_counts(db)
 

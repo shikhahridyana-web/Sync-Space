@@ -16,6 +16,7 @@ from schemas.admin import (
     AdminStudentModerationResponse,
     BulkTimetableRequest,
     BulkTimetableResponse,
+    DemoResetResponse,
     DepartmentSettingsResponse,
     FlaggedStudentsResponse,
     UpdateDepartmentSettingsRequest,
@@ -27,6 +28,7 @@ from services.admin_service import (
     get_admin_settings,
     list_flagged_students,
     mark_faculty_on_leave,
+    reset_demo_environment,
     reset_faculty_queue,
     unban_student,
     update_admin_settings,
@@ -184,3 +186,16 @@ def patch_settings(
 ) -> DepartmentSettingsResponse:
     """Update department-wide guardrail defaults and record an audit log."""
     return update_admin_settings(db, current_admin, payload)
+
+
+@router.post(
+    "/reset-demo",
+    response_model=DemoResetResponse,
+    responses=error_responses(401, 403),
+)
+def post_reset_demo(
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> DemoResetResponse:
+    """Restore all demo tables to default seed state and record a DEMO_RESET log."""
+    return reset_demo_environment(db, current_admin)

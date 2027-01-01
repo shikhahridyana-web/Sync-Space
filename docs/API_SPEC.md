@@ -444,3 +444,4 @@
 - **`POST /api/admin/students/{student_id}/ban`** -> Request `{ "duration_hours": 24, "reason": "Repeated join/cancel queue spam" }`. Sets `banned_until`, drains active queues, notifies student, logs action.
 - **`POST /api/admin/students/{student_id}/unban`** -> Clears `banned_until`, `cooldown_until`, and `consecutive_misses = 0`, logs action.
 - **`GET /api/admin/settings`** & **`PATCH /api/admin/settings`** -> Reads/updates `department_settings` (working hours, max queue cap, missed-turn cooldown, override audit alerts).
+- **`POST /api/admin/reset-demo`** -> Clears all demo tables, resets primary-key sequences (preserving seeded IDs: Students `1–3`, Faculty `4–8`, Admin `9`), re-seeds default data via `seed_demo_data`, and writes a `DEMO_RESET` entry in `admin_logs`. Returns `200 { "status": "reset_complete", "message": "...", "counts": { "students": 3, "faculty": 5, "admins": 1, "queue_entries": 3, "weekly_slots": 12 }, "server_time_utc": "..." }`.

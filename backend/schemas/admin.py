@@ -266,3 +266,22 @@ class UpdateDepartmentSettingsRequest(BaseModel):
     spam_window_mins: int | None = Field(default=None, ge=1, le=60)
     spam_max_actions: int | None = Field(default=None, ge=1, le=100)
     override_audit_alerts: bool | None = None
+
+
+class DemoResetCounts(BaseModel):
+    """Row counts present immediately after restoring default demo seed data."""
+
+    students: int
+    faculty: int
+    admins: int
+    queue_entries: int
+    weekly_slots: int
+
+
+class DemoResetResponse(BaseModel):
+    """Response shape for POST /api/admin/reset-demo."""
+
+    status: Literal["reset_complete"]
+    message: str
+    counts: DemoResetCounts
+    server_time_utc: str

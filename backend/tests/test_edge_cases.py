@@ -17,7 +17,7 @@ import models  # noqa: F401
 from core.security import hash_password
 from database import Base, get_db
 from main import create_app
-from models import CabinFlag, Notification, QueueEntry, StatusOverride, User, WeeklySlot
+from models import AdminLog, CabinFlag, Notification, QueueEntry, StatusOverride, User, WeeklySlot
 from seed import DEMO_PASSWORD, seed_database
 from services.housekeeping_service import ensure_utc, get_campus_tz, run_lazy_housekeeping
 from services.status_service import build_public_cabin_status
@@ -75,6 +75,7 @@ IMPLEMENTED_API_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/admin/students/{student_id}/unban"),
     ("GET", "/api/admin/settings"),
     ("PATCH", "/api/admin/settings"),
+    ("POST", "/api/admin/reset-demo"),
 }
 
 _DEMO_HASH_CACHE: dict[str, str] = {}
@@ -673,3 +674,80 @@ def test_notifications_read_read_all_and_heartbeat_reachability(test_env) -> Non
     assert read_all.status_code == 200
     assert read_all.json()["unread_count"] == 0
     assert read_all.json()["marked_count"] >= 2
+
+
+def test_admin_reset_demo_rejects_student_with_403(test_env) -> None:
+    """Student JWT calling POST /api/admin/reset-demo receives 403 ROLE_FORBIDDEN."""
+    client, _ = test_env
+    stud_h = _login_headers(client, "student@syncspace.demo")
+    _assert_error_envelope(client.post("/api/admin/reset-demo", headers=stud_h), 403, "ROLE_FORBIDDEN")
+
+
+def _mutate_state_before_reset(
+    client: TestClient,
+    admin_h: dict[str, str],
+    prof_h: dict[str, str],
+    stud_h: dict[str, str],
+) -> None:
+    """Modify approvals, queue mode, queue entries, and weekly slots away from defaults."""
+    assert client.post("/api/admin/faculty/8/approve", headers=admin_h).status_code == 200
+    assert client.patch("/api/faculty/me/queue-mode", json={"queue_mode": "CLOSED"}, headers=prof_h).status_code == 200
+    walkin_resp = client.post(
+        "/api/queues/professor/me/walk-in",
+        json={"walkin_name": "Temp Guest", "walkin_roll": "25CS9999", "purpose": "SIGNATURE", "group_size": 1, "placement": "END"},
+        headers=prof_h,
+    )
+    assert walkin_resp.status_code == 201
+    rao_slots = client.get("/api/slots/faculty/4", headers=stud_h).json()["slots"]
+    open_slot = next(slot for slot in rao_slots if slot["status"] == "OPEN")
+    assert client.post(f"/api/slots/{open_slot['id']}/book", json={"purpose": "DOUBT"}, headers=stud_h).status_code == 200
+
+
+def _assert_reset_db_defaults(TestingSession) -> None:
+    """Verify deterministic user IDs, restored defaults, row counts, and DEMO_RESET log."""
+    with TestingSession() as session:
+        rao = session.execute(select(User).where(User.email == "prof@syncspace.demo")).scalar_one()
+        kapoor = session.execute(select(User).where(User.email == "pending.prof@syncspace.demo")).scalar_one()
+        admin = session.execute(select(User).where(User.email == "admin@syncspace.demo")).scalar_one()
+        assert rao.id == 4 and rao.queue_mode == "OPEN"
+        assert kapoor.id == 8 and kapoor.approval_status == "PENDING"
+        assert admin.id == 9
+
+        queue_rows = session.execute(select(QueueEntry)).scalars().all()
+        slot_rows = session.execute(select(WeeklySlot)).scalars().all()
+        assert len(queue_rows) == 3
+        assert len(slot_rows) == 12
+        assert sum(1 for slot in slot_rows if slot.status == "BOOKED") == 1
+
+        logs = session.execute(select(AdminLog)).scalars().all()
+        assert len(logs) == 1
+        assert logs[0].action_type == "DEMO_RESET"
+        assert logs[0].admin_id == 9
+        assert logs[0].details == (
+            "Restored all demo accounts, queues, slots, overrides, and timetables to default seed state."
+        )
+
+
+def test_admin_reset_demo_restores_defaults_and_logs_audit(test_env) -> None:
+    """Admin reset restores seed state, deterministic IDs, and logs DEMO_RESET."""
+    client, TestingSession = test_env
+    admin_h = _login_headers(client, "admin@syncspace.demo")
+    prof_h = _login_headers(client, "prof@syncspace.demo")
+    stud_h = _login_headers(client, "student@syncspace.demo")
+    _mutate_state_before_reset(client, admin_h, prof_h, stud_h)
+
+    reset_resp = client.post("/api/admin/reset-demo", headers=admin_h)
+    assert reset_resp.status_code == 200
+    payload = reset_resp.json()
+    assert payload["status"] == "reset_complete"
+    assert isinstance(payload["message"], str) and payload["message"]
+    assert payload["server_time_utc"].endswith("Z")
+    assert payload["counts"] == {
+        "students": 3,
+        "faculty": 5,
+        "admins": 1,
+        "queue_entries": 3,
+        "weekly_slots": 12,
+    }
+    _assert_reset_db_defaults(TestingSession)
+    assert client.get("/api/admin/overview", headers=admin_h).status_code == 200
